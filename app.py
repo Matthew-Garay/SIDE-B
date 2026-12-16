@@ -81,6 +81,32 @@ def migrate_from_lado_b(appdata=None, pictures=None):
     return data, cards
 
 
+def migrate_shared_storage(appdata=None):
+    """Antes de la 1.2, idioma, tema y app elegida se guardaban en la carpeta compartida de pywebview. Si SIDE B
+    aún no tiene los suyos y allí hay datos de su origen (127.0.0.1:8765), los copia (sin mover: puede ser de otras apps)."""
+    appdata = appdata or os.environ.get("APPDATA", ".")
+    rel = os.path.join("EBWebView", "Default", "Local Storage")
+    old, new = os.path.join(appdata, "pywebview", rel), os.path.join(appdata, "SideB", "webview", rel)
+    if os.path.exists(new) or not os.path.isdir(old):
+        return False
+    origin = f"{server.HOST}:{server.PORT}".encode()
+    found = False
+    for root, _, files in os.walk(old):
+        for name in files:
+            try:
+                with open(os.path.join(root, name), "rb") as f:
+                    found = found or origin in f.read()
+            except OSError:
+                pass
+    if not found:
+        return False
+    try:
+        shutil.copytree(old, new, ignore=shutil.ignore_patterns("LOCK"))
+    except (OSError, shutil.Error):
+        return False
+    return True
+
+
 def migrate_autostart():
     """Si Lado B arrancaba con Windows, ahora arranca SIDE B (la entrada vieja apuntaba a LadoB.exe)."""
     try:
@@ -473,6 +499,7 @@ def start_backend():
 if __name__ == "__main__":
     try:  # antes de leer o escribir nada: los datos de Lado B pasan a SIDE B
         migrate_from_lado_b()
+        migrate_shared_storage()
         migrate_autostart()
     except Exception:
         traceback.print_exc()

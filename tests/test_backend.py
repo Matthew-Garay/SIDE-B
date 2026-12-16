@@ -252,6 +252,29 @@ class Migracion(unittest.TestCase):
         self.assertEqual(self.app.migrate_from_lado_b(self.appdata, self.pics)[0], False)
         self.assertTrue(os.path.isdir(os.path.join(self.appdata, "LadoB")))  # lo viejo se queda donde estaba
 
+    def _shared(self, origin):
+        ls = os.path.join(self.appdata, "pywebview", "EBWebView", "Default", "Local Storage", "leveldb")
+        os.makedirs(ls)
+        for name, data in (("000003.log", b"\x00_http://" + origin + b"\x00\x01mono-lang"), ("LOCK", b"")):
+            with open(os.path.join(ls, name), "wb") as f:
+                f.write(data)
+
+    def test_ajustes_de_la_carpeta_compartida(self):
+        # versiones anteriores a 1.2 guardaban idioma, tema y app en la carpeta compartida de pywebview
+        self._shared(b"127.0.0.1:8765")
+        os.makedirs(os.path.join(self.appdata, "SideB"))
+        self.assertTrue(self.app.migrate_shared_storage(self.appdata))
+        dst = os.path.join(self.appdata, "SideB", "webview", "EBWebView", "Default", "Local Storage", "leveldb")
+        self.assertTrue(os.path.isfile(os.path.join(dst, "000003.log")))
+        self.assertFalse(os.path.exists(os.path.join(dst, "LOCK")))  # el candado es del proceso que la tenía abierta
+        self.assertTrue(os.path.isdir(os.path.join(self.appdata, "pywebview")))  # se copia: puede ser de otras apps
+        self.assertFalse(self.app.migrate_shared_storage(self.appdata))  # ya tiene los suyos: no los pisa
+
+    def test_no_trae_ajustes_de_otras_apps(self):
+        self._shared(b"127.0.0.1:9999")
+        self.assertFalse(self.app.migrate_shared_storage(self.appdata))
+        self.assertFalse(os.path.exists(os.path.join(self.appdata, "SideB", "webview")))
+
     def test_carpeta_imagenes_real(self):
         self.assertTrue(os.path.isdir(self.app.pictures_dir()))
 
