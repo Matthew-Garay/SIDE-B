@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f6fa"/><stop offset=".45" stop-color="#b8c3d3"/><stop offset=".7" stop-color="#e9edf3"/><stop offset="1" stop-color="#9eabbd"/></linearGradient>
+<radialGradient id="f" cx=".5" cy=".5" r=".5"><stop offset=".25" stop-color="#fff" stop-opacity="1"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<filter id="b" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="1.1"/></filter>
+<mask id="m"><circle cx="32" cy="32" r="30" fill="#fff"/><circle cx="32" cy="32" r="4.2" fill="#000"/></mask>
+</defs>
+<g mask="url(#m)">
+<circle cx="32" cy="32" r="30" fill="url(#s)"/>
+<g opacity=".8" filter="url(#b)"><path d="M32 32L59.08 19.09A30 30 0 0 0 58.40 17.75Z" fill="#ff3b5c"/><path d="M32 32L58.40 17.75A30 30 0 0 0 57.65 16.45Z" fill="#ffb020"/><path d="M32 32L57.65 16.45A30 30 0 0 0 56.84 15.18Z" fill="#f5ee3a"/><path d="M32 32L56.84 15.18A30 30 0 0 0 55.97 13.96Z" fill="#3be08a"/><path d="M32 32L55.97 13.96A30 30 0 0 0 55.04 12.79Z" fill="#2fc8ff"/><path d="M32 32L55.04 12.79A30 30 0 0 0 54.05 11.66Z" fill="#5a6bff"/><path d="M32 32L54.05 11.66A30 30 0 0 0 53.01 10.58Z" fill="#c04dff"/><path d="M32 32L4.92 44.91A30 30 0 0 0 5.60 46.25Z" fill="#ff3b5c"/><path d="M32 32L5.60 46.25A30 30 0 0 0 6.35 47.55Z" fill="#ffb020"/><path d="M32 32L6.35 47.55A30 30 0 0 0 7.16 48.82Z" fill="#f5ee3a"/><path d="M32 32L7.16 48.82A30 30 0 0 0 8.03 50.04Z" fill="#3be08a"/><path d="M32 32L8.03 50.04A30 30 0 0 0 8.96 51.21Z" fill="#2fc8ff"/><path d="M32 32L8.96 51.21A30 30 0 0 0 9.95 52.34Z" fill="#5a6bff"/><path d="M32 32L9.95 52.34A30 30 0 0 0 10.99 53.42Z" fill="#c04dff"/><path d="M32 32L17.51 5.73A30 30 0 0 0 16.21 6.49Z" fill="#ff3b5c"/><path d="M32 32L16.21 6.49A30 30 0 0 0 14.96 7.31Z" fill="#ffb020"/><path d="M32 32L14.96 7.31A30 30 0 0 0 13.74 8.19Z" fill="#f5ee3a"/><path d="M32 32L13.74 8.19A30 30 0 0 0 12.58 9.14Z" fill="#3be08a"/><path d="M32 32L12.58 9.14A30 30 0 0 0 11.46 10.14Z" fill="#2fc8ff"/><path d="M32 32L11.46 10.14A30 30 0 0 0 10.39 11.19Z" fill="#5a6bff"/><path d="M32 32L10.39 11.19A30 30 0 0 0 9.38 12.30Z" fill="#c04dff"/><path d="M32 32L46.49 58.27A30 30 0 0 0 47.79 57.51Z" fill="#ff3b5c"/><path d="M32 32L47.79 57.51A30 30 0 0 0 49.04 56.69Z" fill="#ffb020"/><path d="M32 32L49.04 56.69A30 30 0 0 0 50.26 55.81Z" fill="#f5ee3a"/><path d="M32 32L50.26 55.81A30 30 0 0 0 51.42 54.86Z" fill="#3be08a"/><path d="M32 32L51.42 54.86A30 30 0 0 0 52.54 53.86Z" fill="#2fc8ff"/><path d="M32 32L52.54 53.86A30 30 0 0 0 53.61 52.81Z" fill="#5a6bff"/><path d="M32 32L53.61 52.81A30 30 0 0 0 54.62 51.70Z" fill="#c04dff"/></g>
+<circle cx="32" cy="32" r="30" fill="url(#f)" opacity=".55"/>
+<circle cx="32" cy="32" r="11.5" fill="#e3e8ef"/>
+<circle cx="32" cy="32" r="11.5" fill="none" stroke="#a9b4c4" stroke-width=".8"/>
+<circle cx="32" cy="32" r="8" fill="none" stroke="#c2cad6" stroke-width="1.6"/>
+<circle cx="32" cy="32" r="30" fill="none" stroke="#8d99ab" stroke-width="1.2"/>
+</g>
+</svg>

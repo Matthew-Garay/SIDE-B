@@ -1,0 +1,22 @@
+name: Idea
+description: Propón algo nuevo o una mejora
+labels: [idea]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: Qué te gustaría poder hacer
+      description: Cuenta el caso de uso, no solo la solución.
+    validations:
+      required: true
+  - type: textarea
+    id: propuesta
+    attributes:
+      label: Cómo te lo imaginas
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Antes de enviar
+      options:
+        - label: Busqué en los issues abiertos y no está repetida.
+          required: true

@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIDE B</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/SchibstedGrotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="vendor/three.module.js">
+<style>
+  @font-face { font-family: "Schibsted Grotesk"; font-style: normal; font-weight: 400 900; font-display: swap;
+    src: url("fonts/SchibstedGrotesk-latin.woff2") format("woff2"); }
+  :root { --ink: #111; --on-ink: #fff; --muted: #6b6f76; --faint: #b4b7bd; --line: #e4e5e8; --bg: #fff;
+    --surface: #fff; --hover: #f1f2f4; --glass: rgba(255, 255, 255, .92); --ok: #1db954; --bad: #d64545; color-scheme: light; }
+  :root[data-theme="dark"] { --ink: #f2f2f2; --on-ink: #0b0b0c; --muted: #8d9198; --faint: #4a4d53; --line: #2b2d31;
+    --bg: #0b0b0c; --surface: #141517; --hover: #1d1f22; --glass: rgba(11, 11, 12, .9); color-scheme: dark; }
+  /* tema "portada": los colores (--bg, --accent...) los calcula app.js a partir de la portada */
+  :root[data-theme="cover"] { --ink: #f5f5f5; --on-ink: #111; --muted: rgba(255, 255, 255, .64); --faint: rgba(255, 255, 255, .3);
+    --bg: #15171c; --bg2: #2a2e38; --surface: #1c1f25; --hover: #262a32; --line: #353a44; --glass: rgba(21, 23, 28, .88);
+    --accent: #f5f5f5; color-scheme: dark; }
+  :root[data-theme="cover"] body { background: radial-gradient(120% 90% at 50% 38%, var(--bg2), var(--bg) 70%); }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font: 15px/1.45 "Schibsted Grotesk", ui-sans-serif, system-ui, "Segoe UI", sans-serif; }
+  /* cifras de ancho fijo solo donde cambian (en esta fuente "tnum" también ensancha . , :) */
+  #tcur, #tdur, #count, .wr-big b, .wr-days span { font-variant-numeric: tabular-nums; }
+  body { overflow: hidden; }
+  .mono { position: relative; height: 100svh; width: 100%; overflow: hidden; outline: none; }
+  .mono:focus-visible { box-shadow: inset 0 0 0 3px var(--ink); }
+  .stage { position: absolute; inset: 0; opacity: 0; transition: opacity .6s ease; }
+  .mono.ready .stage { opacity: 1; }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #gl { touch-action: pan-y; }
+  #ink { pointer-events: none; }
+
+  /* cursor: punto negro con borde blanco (en oscuro, al revés) */
+  .mono, .mono * {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='12' cy='12' r='6' fill='%23111' stroke='%23fff' stroke-width='1.5'/%3E%3C/svg%3E") 12 12, auto;
+  }
+  .mono button, .mono a, .mono input, .lyrics .line[data-t] {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%23fff' stroke-width='4'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%23111' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23111'/%3E%3C/svg%3E") 16 16, pointer;
+  }
+  #gl.on-btn { cursor: pointer; }
+  #gl:active {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Ccircle cx='16' cy='16' r='10' fill='%23111' stroke='%23fff' stroke-width='1.5'/%3E%3C/svg%3E") 16 16, grabbing;
+  }
+  :is([data-theme="dark"], [data-theme="cover"]) .mono, :is([data-theme="dark"], [data-theme="cover"]) .mono * {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='12' cy='12' r='6' fill='%23f2f2f2' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") 12 12, auto;
+  }
+  :is([data-theme="dark"], [data-theme="cover"]) .mono button, :is([data-theme="dark"], [data-theme="cover"]) .mono a, :is([data-theme="dark"], [data-theme="cover"]) .mono input, :is([data-theme="dark"], [data-theme="cover"]) .lyrics .line[data-t] {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%23000' stroke-width='4'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%23f2f2f2' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23f2f2f2'/%3E%3C/svg%3E") 16 16, pointer;
+  }
+
+  .topbar { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; }
+  .formats { display: flex; padding: 4px; gap: 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--glass); }
+  .formats button { height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent;
+    color: var(--ink); font: inherit; font-size: 14px; }
+  .formats button:hover { background: var(--hover); }
+  .formats button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+  .round { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface);
+    color: var(--ink); display: grid; place-items: center; padding: 0; }
+  .round:hover { border-color: var(--ink); }
+  .round svg, .icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; display: block; }
+  button:focus-visible, #seek:focus-visible, #vol:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+  .fallback { position: absolute; inset: 0; display: grid; place-items: center; }
+  .fallback img { width: min(60vmin, 520px); aspect-ratio: 1; object-fit: cover; border-radius: 50%; }
+  .stage.lost canvas { display: none; }
+
+  /* marca: el reverso de un CD; gira despacio mientras suena música */
+  .brand { position: absolute; top: 14px; left: 24px; margin: 0; display: flex; gap: 10px; align-items: center;
+    font-size: 21px; font-weight: 800; letter-spacing: -.035em; }
+  .brand .logo { width: 30px; height: 30px; }
+  .playing .logo { animation: logo-spin 4s linear infinite; }
+  @keyframes logo-spin { to { transform: rotate(1turn); } }
+  .calm .playing .logo, .saver .playing .logo { animation: none; }
+  .widget .brand, .ambient .brand { display: none; }
+  .status { position: absolute; top: 54px; left: 24px; margin: 0; display: flex; gap: 8px; align-items: center;
+    font-size: 13px; color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #8a8d93; flex: none; }
+  .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); }
+  .hint { position: absolute; top: 64px; right: 20px; z-index: 3; margin: 0; padding: 4px 8px; border-radius: 8px; display: flex; gap: 14px;
+    font-size: 13px; color: var(--muted); background: var(--glass); }
+  kbd { font: inherit; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
+
+  .lyrics { position: absolute; right: 24px; top: 88px; bottom: 104px; width: 330px; display: flex; flex-direction: column;
+    padding: 16px 18px 0; border-radius: 16px; background: var(--glass); }
+  .lyrics-body { flex: 1; overflow-y: auto; scrollbar-width: none; padding: 30% 0;
+    mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); }
+  .lyrics-body::-webkit-scrollbar { display: none; }
+  .lyrics .line { margin: 0 0 14px; font-size: 18px; line-height: 1.3; font-weight: 600; color: var(--muted);
+    transition: color .25s, transform .25s; transform-origin: left; }
+  .lyrics .line[data-t]:hover { color: var(--ink); }
+  .lyrics .line.on { color: var(--ink); transform: scale(1.06); }
+  /* karaoke: cada palabra se rellena de izquierda a derecha cuando se canta */
+  .lyrics .line.on .w { background: linear-gradient(90deg, var(--ink) 50%, var(--muted) 50%) 100% 0 / 200% 100% no-repeat;
+    -webkit-background-clip: text; background-clip: text; color: transparent; transition: background-position .35s linear; }
+  .lyrics .line.on .w.sung { background-position: 0 0; }
+  .calm .lyrics .line.on .w { transition: none; }
+
+  /* fondo que respira: degradado con los colores de la portada que late con los graves (app.js pone --beat) */
+  .glow { position: absolute; inset: -12%; pointer-events: none; will-change: opacity; opacity: .45; /* app.js solo cambia opacity: no se vuelve a pintar */
+    background: radial-gradient(42% 42% at 50% 46%, var(--glow1, transparent), transparent 72%),
+                radial-gradient(30% 30% at 68% 72%, var(--glow2, transparent), transparent 70%); }
+  .widget:not(.ambient) .glow { display: none; }
+  @property --glow1 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+  @property --glow2 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+  @keyframes rise-in { from { opacity: 0; transform: translateY(10px); } }
+  @keyframes fade-in { from { opacity: 0; } }
+  :root:not(.calm) .glow { transition: --glow1 1.4s ease, --glow2 1.4s ease; }
+  :root:not(.calm) button:not(:disabled):active { scale: .94; }
+  :root:not(.calm) .wrapped[open] { animation: viewer-in .3s cubic-bezier(.2, .8, .2, 1); }
+  :root:not(.calm) .wrapped[open]::backdrop { animation: fade-in .3s ease; }
+  :root:not(.calm) :is(#libBody, #lyricsBody):not([hidden]) { animation: fade-in .25s ease; }
+  :root:not(.calm) .wr-days i { transition: height .5s cubic-bezier(.2, .8, .2, 1); }
+  .wr-range { display: flex; gap: 6px; margin-top: 14px; }
+  .wr-range button { height: 32px; padding: 0 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
+  .wr-range button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+
+  /* panel: pestañas Letra / Cola / Buscar / Listas */
+  .ptabs { display: flex; gap: 4px; margin: 0 0 6px; }
+  .ptabs button { height: 32px; padding: 0 12px; border: 0; border-radius: 16px; background: transparent; color: var(--muted);
+    font: inherit; font-size: 13px; font-weight: 600; }
+  .ptabs button:hover { color: var(--ink); background: var(--hover); }
+  .ptabs button[aria-selected="true"] { background: var(--ink); color: var(--on-ink); }
+  .lib { flex: 1; overflow-y: auto; scrollbar-width: thin; padding: 6px 0 16px; }
+  .lib input[type="search"], .lib input[type="text"] { width: 100%; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--ink); font: inherit; margin-bottom: 10px; }
+  .lib input:focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; }
+  .row { display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center; padding: 6px 4px; border-radius: 10px; }
+  .row:hover { background: var(--hover); }
+  .row img, .row .ph { width: 40px; height: 40px; border-radius: 6px; object-fit: cover; background: var(--hover); }
+  .row .t { min-width: 0; }
+  .row .t b, .row .t span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .row .t b { font-weight: 600; font-size: 14px; } .row .t span { color: var(--muted); font-size: 12px; }
+  .row .acts { display: flex; gap: 2px; }
+  .row .acts button, .lib .btn { height: 32px; min-width: 32px; padding: 0 10px; border-radius: 16px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
+  .row .acts button:hover, .lib .btn:hover { border-color: var(--ink); }
+  .lib .btn.primary, .ws-form .btn { background: var(--ink); color: var(--on-ink); border-color: var(--ink); height: 40px; padding: 0 16px; }
+  .lib .sec { margin: 12px 4px 4px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .lib .msg { color: var(--muted); margin: 8px 4px; }
+  .lib ol.steps { padding-left: 20px; margin: 6px 0 12px; color: var(--muted); } .lib ol.steps li { margin-bottom: 6px; }
+  .lib code { font-size: 12px; background: var(--hover); padding: 1px 5px; border-radius: 4px; color: var(--ink); overflow-wrap: anywhere; }
+  .lib a { color: var(--ink); }
+  #tlike[aria-pressed="true"] svg { fill: currentColor; }
+
+  /* tu semana ("Wrapped" con estética de CD) */
+  .wrapped { width: min(860px, 94vw); max-height: 92vh; border: 1px solid var(--line); border-radius: 20px; padding: 28px;
+    background: var(--surface); color: var(--ink); overflow: auto; }
+  .wrapped::backdrop { background: rgba(0, 0, 0, .7); backdrop-filter: blur(6px); }
+  .wr-head { display: flex; gap: 16px; align-items: center; }
+  .wset { width: min(440px, 94vw); max-height: calc(100vh - 16px); overflow-y: auto; padding: 18px; box-sizing: border-box; overflow-x: hidden; }
+  .wset .wr-head .logo { width: 40px; height: 40px; }
+  .wset .wr-head > div { flex: 1; min-width: 0; }
+  .wset .wr-head .round { flex: none; }
+  .sp-body { margin-top: 14px; } .sp-body input { width: 100%; box-sizing: border-box; height: 40px; margin: 4px 0 10px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; }
+  /* primer arranque: idioma */
+  .lang-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 18px; }
+  .lang-btn { display: grid; gap: 2px; text-align: left; padding: 16px 18px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+  .lang-btn b { font-size: 18px; } .lang-btn span { font-size: 13px; color: var(--muted); }
+  .lang-btn:hover { border-color: var(--ink); } .lang-btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .lang-note { margin: 14px 2px 0; font-size: 13px; color: var(--muted); } .lang-note span, #langTitle span { display: block; }
+  #langTitle span { font-size: 15px; font-weight: 500; color: var(--muted); margin-top: 4px; }
+  /* tarjeta para compartir: diseños, vista previa y acciones */
+  .card-dlg { width: min(520px, 94vw); }
+  .card-dlg .wr-range { margin: 12px 0 0; }
+  #cardThemes { margin-top: 8px; }
+  .card-prev { margin-top: 14px; display: grid; place-items: center; background: var(--hover); border-radius: 14px; padding: 14px; }
+  .card-prev img { max-width: 100%; max-height: 52vh; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+  #cardStyles { flex-wrap: wrap; }
+  .card-frame { position: relative; line-height: 0; }
+  .card-frame .safe { display: none; position: absolute; left: 0; right: 0; pointer-events: none; border: 1px dashed rgba(255,90,90,.8);
+    background: repeating-linear-gradient(45deg, rgba(255,70,70,.2) 0 6px, transparent 6px 12px); }
+  .card-frame .safe.top { top: 0; height: 13%; border-radius: 8px 8px 0 0; }
+  .card-frame .safe.bot { bottom: 0; height: 17.7%; border-radius: 0 0 8px 8px; }
+  .card-frame .safe.right { top: 13%; bottom: 17.7%; left: auto; width: 11%; border-top: 0; border-bottom: 0; } /* botones de TikTok; cifras = SAFE en cards.js */
+  .safe-note { display: none; margin: 10px 0 0; font-size: 12px; color: var(--muted, inherit); text-align: center; }
+  .card-prev.tall .safe, .card-prev.tall .safe-note { display: block; }
+  .card-acts { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .card-acts .btn { height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
+  .card-acts .btn.primary { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  .card-acts .btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .card-msg { margin: 10px 2px 0; color: var(--muted); font-size: 13px; min-height: 1.3em; }
+  /* tutorial para registrar SIDE B en Spotify */
+  .tut { display: grid; gap: 14px; }
+  .tut-img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); background: #fff; }
+  .src-guide { display: grid; gap: 12px; margin-top: 16px; }
+  .src-guide ol { margin: 0; padding-left: 22px; display: grid; gap: 8px; } .src-guide li { line-height: 1.4; }
+  .src-check { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--hover); font-size: 14px; }
+  .src-check.ok { font-weight: 600; }
+  .src-nav { display: flex; justify-content: flex-end; gap: 8px; }
+  .src-nav .btn { height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
+  .src-nav .btn.primary { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  .credits { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; }
+  .credits p { margin: 0 0 4px; } .credits .msg { color: var(--muted); font-size: 12px; }
+  .credits h3 { margin: 0 0 6px; font-size: 13px; }
+  .about-links { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .about-links a { color: inherit; text-underline-offset: 3px; }
+  .tut-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; list-style: none; margin: 0; padding: 0; counter-reset: paso; }
+  .tut-bar li { counter-increment: paso; font-size: 12px; color: var(--muted); padding-top: 9px; border-top: 3px solid var(--line); }
+  .tut-bar li::before { content: counter(paso) ". "; font-weight: 700; }
+  .tut-bar li.done { color: var(--ink); border-color: color-mix(in srgb, var(--ink) 45%, transparent); }
+  .tut-bar li.now { color: var(--ink); font-weight: 600; border-color: var(--ink); }
+  .tut-body { display: grid; gap: 10px; }
+  .tut-body h3 { margin: 4px 0 0; font-size: 19px; line-height: 1.25; }
+  .tut-body .msg { margin: 0; }
+  .tut-body a.btn { display: inline-flex; align-items: center; justify-self: start; text-decoration: none; }
+  .tut-legend { margin: -4px 0 0; padding-left: 22px; font-size: 13px; color: var(--muted); }
+  .tut-legend li::marker { color: #e5397f; font-weight: 800; }
+  .tut-tip { margin: 0; font-size: 13px; color: var(--muted); padding: 10px 12px; border-radius: 10px; background: var(--hover); }
+  .tut-field { border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px 9px 12px; display: grid; gap: 5px; }
+  .tut-fhead { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+  .tut-fname { font-weight: 700; } .tut-fnote { color: var(--muted); }
+  .tut-fval { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .tut-fval code { font-size: 14px; padding: 2px 6px; }
+  .tut .btn.copy { flex: none; height: 30px; font-size: 12px; }
+  .tut-check { margin: 0; font-size: 14px; }
+  .tut-valid { margin: -4px 0 0; font-size: 13px; min-height: 1.3em; color: var(--muted); }
+  .tut-valid.ok { color: var(--ink); font-weight: 600; } .tut-valid.bad { color: var(--muted); }
+  .tut-nav { display: flex; justify-content: flex-end; gap: 8px; } .tut-nav .btn { height: 40px; padding: 0 16px; }
+  .tut-nav .btn[disabled] { opacity: .4; cursor: not-allowed; }
+  .sp-foot { display: flex; align-items: center; gap: 12px; margin-top: 16px; } .sp-foot .msg { color: var(--muted); font-size: 13px; } .sp-foot .btn { height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; white-space: nowrap; flex: none; }
+  .sp-foot .btn.link { border-color: transparent; color: var(--muted); }
+  .wset h2 { font-size: 28px !important; }
+  .ws-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 12px; }
+  .ws-form label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; }
+  .ws-form label.chk { display: flex; align-items: center; gap: 8px; font-weight: 500; font-size: 14px; }
+  .ws-form select { width: 100%; min-width: 0; font: 500 14px/1.2 inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+  .ws-form input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--ink); }
+  .ws-form .msg { margin: 0; min-height: 1.2em; font-size: 13px; color: var(--muted, inherit); }
+  .wr-head .logo { width: 64px; height: 64px; animation: logo-spin 1.2s cubic-bezier(.2, .7, .2, 1); } /* una vuelta al abrir: girar sin fin sobre el fondo difuminado obligaba a redibujar toda la pantalla */
+  .wr-head h2 { margin: 0; font-size: clamp(28px, 4vw, 44px); letter-spacing: -.04em; line-height: 1; }
+  .wr-head .kicker { margin: 0 0 4px; }
+  .wr-head .round { margin-left: auto; align-self: flex-start; }
+  .wr-big { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 22px 0; }
+  .wr-big div { padding: 16px; border-radius: 14px; background: var(--hover); }
+  .wr-big b { display: block; font-size: clamp(28px, 4vw, 42px); letter-spacing: -.03em; line-height: 1.05; }
+  .wr-big span { color: var(--muted); font-size: 13px; }
+  .wr-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .wr-cols h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .wr-cols ol { list-style: none; margin: 0; padding: 0; }
+  .wr-cols li { display: grid; grid-template-columns: 26px 36px 1fr auto; gap: 10px; align-items: center; padding: 6px 0;
+    border-bottom: 1px dashed var(--line); } .wr-cols li .n, .wr-cols li .c { font-variant-numeric: tabular-nums; }
+  .wr-cols li .n { color: var(--muted); font-size: 13px; }
+  .wr-cols li img, .wr-cols li .ph { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: var(--hover); }
+  .wr-cols li .t { min-width: 0; } .wr-cols li .t b, .wr-cols li .t span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .wr-cols li .t span { color: var(--muted); font-size: 12px; }
+  .wr-cols li .c { color: var(--muted); font-size: 13px; }
+  .wr-days { display: grid; grid-template-columns: repeat(var(--cols, 7), 1fr); gap: 8px; align-items: end; height: 120px; margin-top: 22px; }
+  .wr-days div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; height: 100%; }
+  .wr-days i { width: 100%; max-width: 44px; border-radius: 6px 6px 2px 2px; background: var(--accent, var(--ink)); min-height: 2px; }
+  .wr-days span { font-size: 12px; color: var(--muted); }
+  .wr-empty { color: var(--muted); }
+  @media (max-width: 700px) { .wr-cols, .wr-big { grid-template-columns: 1fr; } }
+  .calm .wr-head .logo { animation: none; }
+  .lyrics .line.plain { color: var(--ink); font-weight: 400; font-size: 16px; margin-bottom: 6px; }
+  .lyrics .lmsg { color: var(--muted); }
+
+  .meta { position: absolute; left: 32px; bottom: 32px; width: min(360px, 40vw); }
+  .kicker { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--muted); }
+  .meta h1 { margin: 0; font-size: clamp(28px, 3.4vw, 54px); font-weight: 800; line-height: 1; letter-spacing: -.04em; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .sub b { color: var(--ink); font-weight: 600; }
+  .sub { margin: 10px 0 0; color: var(--muted); line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .lyric-line { display: none; }
+  .player { margin-top: 16px; }
+  .transport { display: flex; gap: 8px; align-items: center; }
+  .transport button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface);
+    color: var(--ink); display: grid; place-items: center; padding: 0; }
+  .transport button:hover { border-color: var(--ink); }
+  .transport .play { width: 52px; height: 52px; background: var(--accent, var(--ink)); color: var(--on-ink); border-color: var(--accent, var(--ink)); }
+  .transport svg { width: 20px; height: 20px; fill: currentColor; }
+  .seekrow { margin-top: 12px; display: flex; gap: 10px; align-items: center; width: min(320px, 100%);
+    font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  :is(#seek, #vol) { flex: 1; height: 24px; margin: 0; appearance: none; -webkit-appearance: none; background: transparent; }
+  :is(#seek, #vol)::-webkit-slider-runnable-track { height: 3px; border-radius: 3px;
+    background: linear-gradient(var(--ink), var(--ink)) 0 / var(--p, 0%) 100% no-repeat, var(--line); }
+  :is(#seek, #vol)::-webkit-slider-thumb { -webkit-appearance: none; width: 13px; height: 13px; margin-top: -5px; border-radius: 50%;
+    background: var(--ink); border: 2px solid var(--bg); transition: transform .15s; }
+  :is(#seek, #vol):hover::-webkit-slider-thumb, :is(#seek, #vol):focus-visible::-webkit-slider-thumb { transform: scale(1.25); }
+  :is(#seek, #vol)::-moz-range-track { height: 3px; border-radius: 3px; background: var(--line); }
+  :is(#seek, #vol)::-moz-range-progress { height: 3px; border-radius: 3px; background: var(--ink); }
+  :is(#seek, #vol)::-moz-range-thumb { width: 11px; height: 11px; border-radius: 50%; background: var(--ink); border: 2px solid var(--bg); }
+  .transport .tx { width: 36px; height: 36px; border-color: transparent; background: transparent; color: var(--muted); position: relative; }
+  .transport .tx svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
+  .transport .tx[aria-pressed="true"] { color: var(--accent, var(--ink)); }
+  .transport .tx[aria-pressed="true"]::before { content: ""; position: absolute; bottom: 2px; left: 50%; width: 4px; height: 4px;
+    margin-left: -2px; border-radius: 50%; background: currentColor; }
+  #trep[data-mode="1"]::after { content: "1"; position: absolute; top: 4px; right: 3px; font: 700 9px/1 ui-sans-serif, system-ui, sans-serif; }
+  .transport .tx:disabled { opacity: .35; }
+  .volrow { margin-top: 6px; display: flex; gap: 6px; align-items: center; width: min(200px, 100%); }
+  .volrow button { width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--muted);
+    display: grid; place-items: center; padding: 0; }
+  .volrow svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
+  .volrow button[aria-pressed="true"] .wave { display: none; }
+  .details { margin: 14px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 13px; }
+  .details dt { color: var(--muted); } .details dd { margin: 0; overflow-wrap: anywhere; }
+  .details a { color: var(--ink); }
+
+  .controls { position: absolute; right: 32px; bottom: 32px; display: flex; gap: 10px; align-items: center; }
+  .controls button { min-width: 44px; height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--ink); font: inherit; }
+  .controls button:hover { border-color: var(--ink); }
+  .controls button:disabled { opacity: .35; border-color: var(--line); }
+  .count { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 64px; text-align: center; font-size: 13px; white-space: nowrap; }
+  .count.now { color: var(--ink); font-weight: 600; }
+
+  /* cursor propio: el disco de la marca (cursor.js); el del sistema se oculta solo cuando está activo */
+  .disc-cursor { position: fixed; left: -14px; top: -14px; width: 28px; height: 28px; z-index: 50; pointer-events: none;
+    opacity: 0; transition: opacity .2s; will-change: transform; }
+  .disc-cursor.show { opacity: 1; }
+  .disc-cursor img { width: 100%; height: 100%; display: block; animation: logo-spin 2.4s linear infinite;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .35)); }
+  html:not(.disc-cursor-on) .disc-cursor { display: none; }
+  .disc-cursor-on .mono, .disc-cursor-on .mono * { cursor: none !important; }
+
+  /* apertura: el objeto entra primero (app.js) y luego la interfaz aparece con fundido y deslizamiento */
+  .mono :is(.meta, .controls, .lyrics, .topbar, .brand) { transition: opacity .42s cubic-bezier(.2, .7, .2, 1), translate .42s cubic-bezier(.2, .7, .2, 1); }
+  .mono:not(.ui-in) :is(.meta, .controls, .lyrics, .topbar, .brand), .mono.swapping :is(.meta, .lyrics) { opacity: 0; translate: 0 14px; }
+  .mono:not(.ui-in) :is(.meta, .controls, .lyrics, .topbar, .brand) { pointer-events: none; }
+  .mono .stage { transition: opacity .6s ease; }
+  .mono.fade .stage { opacity: 0; transition-duration: .2s; } /* reducir movimiento: solo fundido */
+
+  /* visor de portada */
+  .viewer { border: 0; padding: 0; background: transparent; overflow: visible; max-width: none; max-height: none; }
+  .viewer::backdrop { background: rgba(0, 0, 0, .8); backdrop-filter: blur(8px); }
+  .viewer img { display: block; width: min(80vmin, 1000px); aspect-ratio: 1; object-fit: cover; border-radius: 14px;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, .55); }
+  .viewer .vcap { margin: 14px auto 0; max-width: min(80vmin, 1000px); overflow-wrap: anywhere; color: #fff; text-align: center; font-weight: 600; }
+  .widget .viewer .vclose { top: 8px; right: 8px; } /* en el widget no hay margen fuera de la portada */
+  .viewer .vcap span { display: block; font-weight: 400; color: rgba(255, 255, 255, .72); }
+  .viewer .vclose { position: absolute; top: -16px; right: -16px; }
+  .viewer[open] img { animation: viewer-in .35s cubic-bezier(.2, .7, .2, 1); }
+  @keyframes viewer-in { from { opacity: 0; transform: scale(.94); } }
+  .calm .viewer[open] img { animation: none; }
+
+  /* esqueletos de carga: nunca una pantalla en blanco */
+  .skel { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; transition: opacity .4s; }
+  .mono.ready .skel { opacity: 0; }
+  .skel i { width: min(44vmin, 420px); aspect-ratio: 1; border-radius: 50%;
+    background: radial-gradient(circle, var(--bg) 0 11%, var(--hover) 11.5% 100%); animation: skel 1.4s ease-in-out infinite; }
+  .lyrics .skel-line { height: 14px; border-radius: 7px; background: var(--hover); margin: 0 0 18px; animation: skel 1.4s ease-in-out infinite; }
+  @keyframes skel { 50% { opacity: .5; } }
+  .boot-error { position: absolute; inset: 0; z-index: 60; display: grid; place-content: center; gap: 10px; text-align: center;
+    background: var(--bg); padding: 24px; }
+  .boot-error p { margin: 0; } .boot-error .small { color: var(--muted); max-width: 420px; }
+  .boot-error button { justify-self: center; height: 44px; padding: 0 20px; border-radius: 22px; border: 1px solid var(--ink);
+    background: var(--ink); color: var(--on-ink); font: inherit; }
+
+  /* barra propia del widget (ventana sin marco): se arrastra desde aquí */
+  .wbar { display: none; }
+
+  .mono:not(.show-hint) .hint { display: none; } /* atajos: se muestran con "?" */
+  .calm .lyrics .line { transition: none; } .calm .mono :is(.meta, .controls, .lyrics, .topbar, .brand) { translate: none !important; }
+  .calm :is(.skel i, .lyrics .skel-line) { animation: none; }
+  @media (max-width: 991px) {
+    .lyrics { left: 16px; right: 16px; width: auto; top: 108px; bottom: 340px; }
+    .meta { left: 16px; right: 16px; bottom: 136px; width: auto; text-align: center; }
+    .transport, .seekrow { justify-content: center; margin-inline: auto; }
+    .details { justify-content: center; text-align: left; }
+    .controls { left: 16px; right: 16px; bottom: 24px; justify-content: center; flex-wrap: wrap; }
+    .status { left: 16px; top: 72px; }
+  }
+
+  /* ---- modo widget: solo el disco que suena, controles y la línea de letra ---- */
+  .widget .topbar, .widget .hint, .widget .controls, .widget .lyrics, .widget .details, .widget .kicker, .widget .status,
+  .widget .volrow, .widget .tx, .ambient .volrow { display: none !important; }
+  .widget .wbar { display: flex; position: absolute; top: 0; left: 0; right: 0; height: 44px; align-items: center;
+    gap: 6px; padding: 0 6px 0 14px; }
+  .wbar .wtitle { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; font-size: 14px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); display: flex; align-items: center; gap: 7px; }
+  .wbar .logo { width: 20px; height: 20px; }
+  .wbar .round { width: 32px; height: 32px; }
+  .wbar .round svg { width: 14px; height: 14px; }
+  .wbar .round { flex: none; }
+  @media (max-width: 300px) { .wbar .wtitle > span:not(.dot) { display: none; } } /* S: solo logo y punto */
+
+  /* ---- modo fondo: solo el disco, la canción y la línea de letra, a pantalla completa ---- */
+  .amb-exit { display: none; }
+  .ambient .topbar, .ambient .hint, .ambient .controls, .ambient .lyrics, .ambient .details, .ambient .status,
+  .ambient .wbar, .ambient .player, .ambient .kicker { display: none !important; }
+  .ambient .meta { left: 24px; right: 24px; bottom: 40px; width: auto; text-align: center; }
+  .ambient .meta h1 { font-size: clamp(24px, 3.2vw, 44px); -webkit-line-clamp: 1; }
+  .ambient .sub { -webkit-line-clamp: 1; }
+  .ambient .lyric-line { display: block; margin: 14px auto 0; max-width: 900px; min-height: 2.6em;
+    font-size: clamp(18px, 2vw, 26px); font-weight: 600; line-height: 1.3; }
+  .ambient .amb-exit { display: block; position: absolute; top: 16px; right: 16px; z-index: 2; padding: 10px 14px;
+    border-radius: 999px; border: 1px solid var(--line); background: var(--glass); color: var(--ink); font: inherit; font-size: 13px;
+    opacity: 0; transition: opacity .3s; }
+  .ambient.awake .amb-exit, .ambient .amb-exit:focus-visible { opacity: 1; }
+  @media (max-height: 470px) { .widget .seekrow { display: none; } .widget .lyric-line { min-height: 1.3em; font-size: 13px; } }
+  .widget .meta { left: 14px; right: 14px; bottom: 14px; }
+  /* estilo Rainmeter: sin fondo sobre el escritorio y la barra solo aparece al pasar el ratón.
+     Nada semitransparente grande: con la transparencia por color clave se vería como un recuadro. */
+  /* el cristal acrílico va detrás; un velo del color del tema hace que el tema se note sobre el escritorio */
+  html.widget:not(.ambient) { background: color-mix(in srgb, var(--bg) 72%, transparent) !important; }
+  html.widget:not(.ambient) body { background: transparent !important; }
+  html.widget.opaque:not(.ambient) { background: var(--bg) !important; } /* Windows 10: no hay cristal que se vea detrás */
+  .widget:not(.ambient) .wbar { opacity: 0; transition: opacity .25s; }
+  .wgrip { display: none; }
+  .widget:not(.ambient) .wgrip { display: grid; place-items: center; position: absolute; right: 0; bottom: 0; z-index: 30; width: 22px; height: 22px; padding: 0;
+    border: 0; background: none; color: var(--ink); cursor: nwse-resize; opacity: 0; transition: opacity .25s; touch-action: none; }
+  .widget:not(.ambient) body:hover .wgrip, .wgrip:focus-visible { opacity: .7; }
+  .wgrip svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .ws-size { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0; font-size: 13px; }
+  .widget:not(.ambient) body:hover .wbar, .widget .wbar:focus-within { opacity: 1; }
+  .widget .meta h1 { font-size: 18px; -webkit-line-clamp: 1; }
+  .widget .sub { font-size: 13px; -webkit-line-clamp: 1; margin-top: 2px; }
+  .widget .sub br, .ambient .sub br { display: none; } /* una sola línea: artista y álbum seguidos */
+  .widget .sub b, .ambient .sub b { margin-right: .5em; }
+  .widget .lyric-line { display: block; margin: 10px 0 0; min-height: 2.6em; font-size: 15px; font-weight: 600; line-height: 1.3; }
+  .widget .player { margin-top: 8px; }
+  .widget .transport button { width: 40px; height: 40px; }
+  .widget .transport .play { width: 46px; height: 46px; }
+  .widget .seekrow { margin-top: 6px; }
+  /* ---- widget mini (XS): barra horizontal, disco a la izquierda ---- */
+  .mini:not(.ambient) .wbar { left: 168px; height: 36px; padding: 0 4px 0 6px; gap: 2px; }
+  .mini:not(.ambient) .wbar .round { width: 28px; height: 28px; }
+  .mini:not(.ambient) .wbar .wtitle { font-size: 11px; }
+  .mini:not(.ambient) .meta { left: 168px; right: 10px; bottom: 10px; text-align: left; }
+  .mini:not(.ambient) .meta h1 { font-size: 15px; }
+  .mini:not(.ambient) .sub { font-size: 12px; }
+  .mini:not(.ambient) .lyric-line { display: none; }
+  .mini:not(.ambient) .seekrow { display: flex; margin-top: 6px; gap: 6px; width: 100%; font-size: 11px; }
+  .mini:not(.ambient) .player { margin-top: 6px; }
+  .mini:not(.ambient) .transport { justify-content: flex-start; margin-inline: 0; }
+  .mini:not(.ambient) .transport button { width: 32px; height: 32px; }
+  .mini:not(.ambient) .transport .play { width: 36px; height: 36px; }
+</style>
+<script type="importmap">
+  { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+</script>
+</head>
+<body>
+<script>
+  // Red de seguridad (script clásico: funciona aunque el módulo 3D no llegue a cargar). Guarda los últimos 20 errores
+  // en localStorage ('sideb-errors') con hora y pila, y si en 12 s no arrancó, muestra un mensaje con "Reintentar".
+  (() => {
+    const log = (kind, e) => {
+      console.error('[SIDE B]', kind, e);
+      try {
+        const l = JSON.parse(localStorage.getItem('sideb-errors') || '[]');
+        l.push({ t: new Date().toISOString(), kind, msg: String(e?.message || e), stack: String(e?.stack || '').slice(0, 600) });
+        localStorage.setItem('sideb-errors', JSON.stringify(l.slice(-20)));
+      } catch {}
+    };
+    window.sidebLog = log;
+    addEventListener('error', (e) => log('error', e.error || e.message));
+    addEventListener('unhandledrejection', (e) => log('promesa', e.reason));
+    setTimeout(() => { if (!document.querySelector('.mono.ready')) document.getElementById('bootError').hidden = false; }, 12000);
+  })();
+</script>
+<main>
+  <section id="mono" class="mono" tabindex="0" aria-roledescription="carrusel"
+           aria-label="Visualizador de Spotify: colección de discos" aria-describedby="hint">
+    <div class="glow" id="glow" aria-hidden="true"></div>
+    <div class="skel" aria-hidden="true"><i></i></div>
+    <div class="boot-error" id="bootError" role="alert" hidden>
+      <p><b>SIDE B no pudo arrancar el visor 3D.</b></p>
+      <p class="small">Vuelve a intentarlo. Si sigue igual, cierra SIDE B desde la bandeja y ábrelo de nuevo, o repórtalo en Ajustes › Acerca de.</p>
+      <button type="button" onclick="location.reload()">Reintentar</button>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="gl" aria-hidden="true"></canvas>
+      <canvas id="ink" aria-hidden="true"></canvas>
+      <a class="fallback" id="fallback" hidden><img alt=""></a>
+    </div>
+
+    <div class="wbar pywebview-drag-region">
+      <span class="wtitle"><img class="logo" src="logo.svg" alt=""><span>SIDE B</span><span class="dot" id="wdot"></span></span>
+      <button class="round theme-btn" aria-label="Cambiar tema"><svg viewBox="0 0 24 24" aria-hidden="true"></svg></button>
+      <button class="round" id="wgear" aria-label="Ajustes del widget" title="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button>
+      <button class="round" id="wambient" aria-label="Modo fondo (pantalla completa)" title="Modo fondo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></button>
+      <button class="round" id="wfull" aria-label="Abrir ventana completa" title="Abrir la ventana completa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <button class="round" id="wclose" aria-label="Cerrar" title="Cerrar SIDE B"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+
+    <button class="wgrip" id="wgrip" aria-label="Cambiar el tamaño del widget (arrastra o usa las flechas)" title="Arrastra para cambiar el tamaño"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10 10 20M20 15l-5 5M20 20h0"/></svg></button>
+    <button class="amb-exit" id="ambExit">Salir del modo fondo <kbd>Esc</kbd></button>
+    <p class="brand"><img class="logo" src="logo.svg" alt="">SIDE B</p>
+    <p class="status" role="status"><span class="dot" id="dot"></span><span id="status">Conectando con el ayudante…</span></p>
+    <div class="topbar">
+      <div class="formats" role="group" aria-label="Formato">
+        <button data-format="cd" aria-pressed="true">CD</button>
+        <button data-format="cassette" aria-pressed="false">Cassette</button>
+        <button data-format="turntable" aria-pressed="false">Tocadiscos</button>
+      </div>
+      <button class="round theme-btn" aria-label="Cambiar tema"><svg viewBox="0 0 24 24" aria-hidden="true"></svg></button>
+    </div>
+    <p class="hint" id="hint"><span><kbd>←</kbd><kbd>→</kbd> historial</span> <span><kbd>Espacio</kbd> voltear</span> <span><kbd>K</kbd> reproducir</span> <span><kbd>L</kbd> letra</span> <span><kbd>P</kbd> giro</span> <span><kbd>F</kbd> pantalla completa</span> <span><kbd>S</kbd> compartir</span> <span><kbd>W</kbd> tu semana</span> <span><kbd>V</kbd> estilo del espectro</span> <span><kbd>?</kbd> atajos</span></p>
+
+    <div class="meta" aria-live="polite">
+      <p class="kicker" id="kicker"></p>
+      <h1 id="title"></h1>
+      <p class="sub" id="sub"></p>
+      <p class="lyric-line" id="lyricLine" aria-live="off"></p>
+      <div class="player" id="player" hidden>
+        <div class="transport">
+          <button id="tshuf" class="tx" aria-pressed="false" aria-label="Aleatorio" title="Aleatorio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/></svg></button>
+          <button id="tprev" title="Canción anterior" aria-label="Canción anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+          <button id="tplay" class="play" aria-label="Reproducir canción" title="Reproducir o pausar la música (K)"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+          <button id="tnext" title="Canción siguiente" aria-label="Canción siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+          <button id="tlike" class="tx" aria-pressed="false" aria-label="Me gusta" title="Guardar en tus me gusta" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
+          <button id="trep" class="tx" aria-pressed="false" data-mode="0" aria-label="Repetir: no" title="Repetir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H4M7 21l-3-3 3-3"/></svg></button>
+        </div>
+        <div class="seekrow">
+          <span id="tcur">0:00</span>
+          <input type="range" id="seek" min="0" max="1000" step="1" value="0" aria-label="Posición de la canción">
+          <span id="tdur">0:00</span>
+        </div>
+        <div class="volrow" id="volrow" hidden>
+          <button id="mute" aria-pressed="false" aria-label="Silenciar Spotify" title="Silenciar Spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="wave" d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg></button>
+          <input type="range" id="vol" min="0" max="100" step="1" value="100" aria-label="Volumen de Spotify" title="Volumen de Spotify">
+        </div>
+      </div>
+      <dl class="details" id="details" hidden></dl>
+    </div>
+
+    <aside class="lyrics" id="lyrics" aria-label="Letra y biblioteca">
+      <div class="ptabs" role="tablist" aria-label="Panel">
+        <button role="tab" id="tab-lyrics" data-tab="lyrics" aria-selected="true" aria-controls="lyricsBody">Letra</button>
+        <button role="tab" id="tab-queue" data-tab="queue" aria-selected="false" aria-controls="libBody" tabindex="-1">Cola</button>
+        <button role="tab" id="tab-search" data-tab="search" aria-selected="false" aria-controls="libBody" tabindex="-1">Buscar</button>
+        <button role="tab" id="tab-lists" data-tab="lists" aria-selected="false" aria-controls="libBody" tabindex="-1">Listas</button>
+      </div>
+      <div class="lyrics-body" id="lyricsBody" role="tabpanel" aria-labelledby="tab-lyrics"></div>
+      <div class="lib" id="libBody" role="tabpanel" hidden>
+        <input type="search" id="libQ" placeholder="Busca una canción o artista" aria-label="Buscar en Spotify" autocomplete="off" hidden>
+        <div id="libList" aria-live="polite"></div>
+      </div>
+    </aside>
+
+    <nav class="controls" aria-label="Controles">
+      <button id="prev" aria-label="Más reciente" title="Más reciente (←)">←</button>
+      <span class="count" id="count"></span>
+      <button id="next" aria-label="Más antiguo" title="Más antiguo (→)">→</button>
+      <button id="more" aria-expanded="false" aria-controls="details" title="Álbum, pista, duración y portada (Enter)">Detalles</button>
+      <button id="lyr" aria-pressed="true" aria-controls="lyrics" title="Mostrar u ocultar la letra (L)">Letra</button>
+      <button id="pause" aria-pressed="false" title="Detiene el movimiento de los discos. La música sigue sonando (P)">Detener giro</button>
+      <button id="toambient" title="Modo fondo: el disco y la letra a pantalla completa">Fondo</button>
+      <button id="towidget" class="desktop-only" hidden title="Abrir el widget de escritorio">Widget</button>
+      <button id="wsettings" class="desktop-only" hidden title="Posición, bloqueo, tamaño, formato, capa e inicio con Windows">Ajustes</button>
+      <button id="full" class="icon" aria-pressed="false" aria-label="Pantalla completa" title="Pantalla completa (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <button id="share" class="icon" aria-label="Compartir tarjeta de la canción" title="Crear imagen para compartir (S)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></button>
+      <button id="week" class="icon" aria-label="Tu semana en SIDE B" title="Tu semana: lo más escuchado (W)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg></button>
+      <button id="help" aria-expanded="false" aria-controls="hint" aria-label="Atajos de teclado" title="Atajos de teclado (?)">?</button>
+    </nav>
+  </section>
+</main>
+<!-- visor de portada dentro de la app (fuera de .mono: así se ve el cursor normal sobre el fondo oscurecido) -->
+<dialog class="viewer" id="viewer" aria-labelledby="viewerCap">
+  <img id="viewerImg" alt="">
+  <p class="vcap" id="viewerCap"></p>
+  <button class="round vclose" id="viewerClose" aria-label="Cerrar portada" title="Cerrar (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</dialog>
+<dialog class="wrapped" id="wrapped" aria-labelledby="wrTitle">
+  <div class="wr-head">
+    <img class="logo" src="logo.svg" alt="">
+    <div><p class="kicker" id="wrKicker">SIDE B · últimos 7 días</p><h2 id="wrTitle">Tu semana</h2></div>
+    <button class="round" id="wrClose" aria-label="Cerrar" title="Cerrar (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="wr-range" role="group" aria-label="Periodo"><button type="button" data-days="7" aria-pressed="true">Semana</button><button type="button" data-days="30" aria-pressed="false">Mes</button><button type="button" data-days="365" aria-pressed="false">Año</button></div>
+  <div class="wr-big">
+    <div><b id="wrMin">0</b><span>minutos escuchados</span></div>
+    <div><b id="wrPlays">0</b><span>canciones escuchadas</span></div>
+    <div><b id="wrHour">—</b><span>tu hora favorita</span></div>
+  </div>
+  <p class="wr-empty" id="wrEmpty" hidden>Aún no hay escuchas en este periodo. Una canción cuenta cuando suena 30 segundos.</p>
+  <div class="wr-cols">
+    <section><h3>Lado A · canciones</h3><ol id="wrTracks"></ol></section>
+    <section><h3>SIDE B · artistas</h3><ol id="wrArtists"></ol></section>
+  </div>
+  <div class="wr-days" id="wrDays" role="img" aria-label="Minutos por día"></div>
+</dialog>
+<dialog class="wrapped wset lang-dlg" id="langDlg" aria-labelledby="langTitle">
+  <div class="wr-head">
+    <img class="logo" src="logo.svg" alt="">
+    <div><p class="kicker">SIDE B</p><h2 id="langTitle">Elige tu idioma</h2><p class="msg" lang="und">Choose your language · Escolha seu idioma · Choisissez votre langue · Sprache wählen · Scegli la lingua</p></div>
+  </div>
+  <div class="lang-opts"><button type="button" class="lang-btn" data-lang="es" lang="es"><b>Español</b><span>Usar SIDE B en español</span></button><button type="button" class="lang-btn" data-lang="en" lang="en"><b>English</b><span>Use SIDE B in English</span></button><button type="button" class="lang-btn" data-lang="pt" lang="pt"><b>Português</b><span>Usar o SIDE B em português</span></button><button type="button" class="lang-btn" data-lang="fr" lang="fr"><b>Français</b><span>Utiliser SIDE B en français</span></button><button type="button" class="lang-btn" data-lang="de" lang="de"><b>Deutsch</b><span>SIDE B auf Deutsch nutzen</span></button><button type="button" class="lang-btn" data-lang="it" lang="it"><b>Italiano</b><span>Usa SIDE B in italiano</span></button></div>
+  <p class="msg lang-note">Puedes cambiarlo cuando quieras en Ajustes.</p>
+</dialog>
+<dialog class="wrapped wset lang-dlg" id="srcDlg" aria-labelledby="srcTitle">
+  <div class="wr-head">
+    <img class="logo" src="logo.svg" alt="">
+    <div><p class="kicker">SIDE B</p><h2 id="srcTitle">¿Con qué escuchas música?</h2><p class="msg" id="srcSub">SIDE B ve lo que suena en Windows. Elige tu app y tendrá prioridad.</p></div>
+  </div>
+  <div class="src-guide" id="srcGuide" hidden></div>
+  <div class="lang-opts" id="srcOpts"><button type="button" class="lang-btn" data-src="spotify"><b>Spotify</b><span>Con cola, búsqueda y me gusta</span></button><button type="button" class="lang-btn" data-src="youtube"><b>YouTube Music</b><span>App de escritorio o music.youtube.com</span></button><button type="button" class="lang-btn" data-src="applemusic"><b>Apple Music</b><span>La app de Apple Music para Windows</span></button><button type="button" class="lang-btn" data-src="deezer"><b>Deezer</b><span>La app de Deezer</span></button><button type="button" class="lang-btn" data-src="tidal"><b>TIDAL</b><span>La app de TIDAL</span></button><button type="button" class="lang-btn" data-src="amazon"><b>Amazon Music</b><span>La app de Amazon Music</span></button><button type="button" class="lang-btn" data-src="auto"><b>Otra app o el navegador</b><span>SIDE B usa la que esté sonando</span></button></div>
+  <p class="msg lang-note">Puedes cambiarlo cuando quieras en Ajustes.</p>
+</dialog>
+<dialog class="wrapped wset card-dlg" id="cardDlg" aria-labelledby="cardTitle">
+  <div class="wr-head">
+    <img class="logo" src="logo.svg" alt="">
+    <div><p class="kicker">SIDE B</p><h2 id="cardTitle">Comparte la canción</h2></div>
+    <button class="round" id="cardClose" aria-label="Cerrar" title="Cerrar (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="wr-range" id="cardStyles" role="group" aria-label="Diseño de la tarjeta">
+    <button type="button" data-style="funda" aria-pressed="true">Funda</button><button type="button" data-style="historia" aria-pressed="false">Historia / Estado</button><button type="button" data-style="letra" aria-pressed="false">Letra grande</button><button type="button" data-style="vinilo" aria-pressed="false">Vinilo</button><button type="button" data-style="polaroid" aria-pressed="false">Polaroid</button><button type="button" data-style="entrada" aria-pressed="false">Entrada</button><button type="button" data-style="cassette" aria-pressed="false">Cassette</button>
+  </div>
+  <div class="wr-range" id="cardThemes" role="group" aria-label="Tema de la tarjeta">
+    <button type="button" data-theme="dark" aria-pressed="true">Oscuro</button><button type="button" data-theme="light" aria-pressed="false">Claro</button>
+  </div>
+  <div class="card-prev" id="cardPrev"><div class="card-frame"><img id="cardImg" alt="Vista previa de la tarjeta"><i class="safe top" aria-hidden="true"></i><i class="safe bot" aria-hidden="true"></i><i class="safe right" aria-hidden="true"></i></div><p class="safe-note">Lo rayado lo tapan Instagram, WhatsApp y TikTok: la tarjeta deja esa zona libre.</p></div>
+  <div class="card-acts"><button type="button" class="btn primary" id="cardShare">Compartir</button><button type="button" class="btn" id="cardCopy">Copiar imagen</button><button type="button" class="btn" id="cardSave">Guardar</button></div>
+  <p class="msg card-msg" id="cardMsg" role="status"></p>
+</dialog>
+<dialog class="wrapped wset" id="spDlg" aria-labelledby="spTitle">
+  <div class="wr-head">
+    <img class="logo" src="logo.svg" alt="">
+    <div><p class="kicker">SIDE B</p><h2 id="spTitle">Conecta tu Spotify</h2></div>
+    <button class="round" id="spClose" aria-label="Cerrar" title="Cerrar (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="lib sp-body" id="spBody"></div>
+  <div class="sp-foot"><button type="button" class="btn" id="spLater">Ahora no</button><span class="msg">Puedes conectarla cuando quieras desde la pestaña «Cola».</span></div>
+</dialog>
+<dialog class="wrapped wset" id="wset" aria-labelledby="wsTitle">
+  <div class="wr-head">
+    <img class="logo" src="logo.svg" alt="">
+    <div><p class="kicker">SIDE B</p><h2 id="wsTitle">Ajustes</h2></div>
+    <button class="round" id="wsClose" aria-label="Cerrar" title="Cerrar (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <form class="ws-form" method="dialog">
+    <label>Idioma<select id="wsLang"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option></select></label>
+    <label>App de música<select id="wsSource"><option value="auto">La que esté sonando</option><option value="spotify">Spotify</option><option value="youtube">YouTube Music</option><option value="applemusic">Apple Music</option><option value="deezer">Deezer</option><option value="tidal">TIDAL</option><option value="amazon">Amazon Music</option></select></label>
+    <label>Ahorro de energía<select id="wsSaver"><option value="battery">Solo con batería</option><option value="on">Siempre (30 fps)</option><option value="off">Desactivado</option></select></label>
+    <label>Movimiento<select id="wsMotion"><option value="on">Siempre animado (el disco gira)</option><option value="auto">Como Windows</option><option value="off">Reducido (sin giro ni espectro)</option></select></label>
+    <label>Posición en la pantalla<select id="wsCorner"><option value="">Donde está ahora</option><option value="tr">Arriba a la derecha</option><option value="tl">Arriba a la izquierda</option><option value="br">Abajo a la derecha</option><option value="bl">Abajo a la izquierda</option><option value="cc">En el centro</option></select></label>
+    <label class="chk"><input type="checkbox" id="wsLocked"> Bloquear la posición (no se mueve al arrastrar)</label>
+    <p class="ws-size">Tamaño: arrastra la esquina de abajo a la derecha del widget. <button type="button" class="btn" id="wsSizeReset">Restablecer tamaño</button></p>
+    <label>Formato<select id="wsFormat"><option value="cd">CD</option><option value="cassette">Cassette</option><option value="turntable">Tocadiscos</option></select></label>
+    <label>Capa<select id="wsLayer"><option value="desktop">En el escritorio (detrás de las ventanas)</option><option value="top">Encima de todo</option></select></label>
+    <label class="chk"><input type="checkbox" id="wsAuto"> Abrir el widget al iniciar Windows</label>
+    <p class="msg" id="wsMsg" role="status"></p>
+    <button class="btn">Listo</button>
+  </form>
+  <footer class="credits" aria-labelledby="aboutTitle">
+    <h3 id="aboutTitle">Acerca de</h3>
+    <p><b>SIDE B</b> 1.3.0 · creado por <b>Matthew Garay</b> · licencia MIT</p>
+    <p class="about-links"><a href="https://github.com/Matthew-Garay/SIDE-B" target="_blank" rel="noopener">Código fuente</a><a href="https://github.com/Matthew-Garay/SIDE-B/releases" target="_blank" rel="noopener">Novedades</a><a href="https://github.com/Matthew-Garay/SIDE-B/issues/new/choose" target="_blank" rel="noopener">Reportar un problema</a><a href="https://github.com/Matthew-Garay/SIDE-B/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">Licencias de terceros</a></p>
+    <p class="msg">SIDE B es un proyecto independiente: no está afiliado a Spotify, YouTube Music, Apple Music, iTunes, Deezer, TIDAL, Amazon Music, LRCLIB, Microsoft Windows, Instagram, TikTok ni WhatsApp, ni lo patrocinan o aprueban. Sus nombres son marcas de sus dueños.</p>
+    <p class="msg">Letras: LRCLIB · Portadas: iTunes y Deezer · 3D: three.js · Audio: PyAudioWPatch</p>
+  </footer>
+</dialog>
+<script type="module" src="app.js" onerror="sidebLog('módulo', 'app.js o el motor 3D no se pudieron cargar')"></script>
+</body>
+</html>

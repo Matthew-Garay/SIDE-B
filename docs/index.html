@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIDE B · tu música como un disco en tu escritorio</title>
+<meta name="description" content="SIDE B convierte lo que suena en Windows en un CD, cassette o tocadiscos 3D, con letra en karaoke, widget de escritorio y tarjetas para historias. Gratis y de código abierto.">
+<meta property="og:title" content="SIDE B">
+<meta property="og:description" content="Tu música como un disco 3D en tu escritorio de Windows.">
+<meta property="og:image" content="capturas/principal.png">
+<link rel="icon" href="logo.png">
+<link rel="alternate" hreflang="en" href="en/">
+<link rel="preload" href="SchibstedGrotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><img src="logo.png" alt="">SIDE B
+    <nav aria-label="Secciones"><a href="#formatos">Formatos</a><a href="#tarjetas">Tarjetas</a><a href="#guias">Guías</a><a href="#instalar">Instalar</a><a href="https://github.com/Matthew-Garay/SIDE-B">Código</a><a class="lang" href="en/" hreflang="en" lang="en">English</a></nav>
+  </header>
+
+  <main>
+    <h1>SIDE B</h1>
+    <p class="lede">Lo que suena en tu PC, convertido en un disco que gira en tu escritorio.</p>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/Matthew-Garay/SIDE-B/releases/latest">Descargar para Windows</a>
+      <a class="btn" href="https://github.com/Matthew-Garay/SIDE-B">Ver el código</a>
+      <span class="note">Gratis y de código abierto (MIT) · Windows 10 y 11</span>
+    </div>
+    <figure class="shot"><img src="capturas/principal.png" alt="SIDE B: un CD girando en su reproductor, la letra sincronizada a la derecha y los controles abajo" width="1280" height="800"></figure>
+
+    <section id="formatos" aria-labelledby="t-formatos">
+      <h2 id="t-formatos">Tres formatos, todos con botones que funcionan</h2>
+      <p class="side">Funciona con Spotify, YouTube Music, Apple Music, Deezer, TIDAL, Amazon Music o cualquier app que salga en los controles multimedia de Windows.</p>
+      <div class="formats">
+        <figure><img src="capturas/cassette.png" alt="Formato cassette en su pletina, con la etiqueta de la canción" loading="lazy" width="1280" height="800"><figcaption><b>Cassette.</b> La cinta pasa de una bobina a otra según avanza la canción, y rebobina cuando vuelves atrás.</figcaption></figure>
+        <figure><img src="capturas/tocadiscos.png" alt="Formato tocadiscos con tema claro: el vinilo gira bajo el brazo" loading="lazy" width="1280" height="800"><figcaption><b>Tocadiscos.</b> 33⅓ o 45 rpm, y el brazo recorre el disco con la canción.</figcaption></figure>
+      </div>
+      <ul class="notes" style="margin-top:40px">
+        <li><b>Letra en karaoke</b>Sincronizada palabra a palabra. Un clic en una línea salta a ese momento.</li>
+        <li><b>Se mueve con la música</b>El disco gira según la energía de la canción y el espectro late con los graves.</li>
+        <li><b>Gasta poco</b>Se duerme cuando no lo ves, baja a 30 fps con batería y se esconde con los juegos a pantalla completa.</li>
+        <li><b>Tus estadísticas, solo en tu equipo</b>Minutos, canciones y artistas de la semana, el mes y el año.</li>
+        <li><b>Seis idiomas</b>Español, English, Português, Français, Deutsch e Italiano.</li>
+        <li><b>Atajos globales</b>Reproduce, salta y cambia el volumen sin salir de lo que estás haciendo.</li>
+      </ul>
+    </section>
+
+    <section id="tarjetas" aria-labelledby="t-tarjetas">
+      <h2 id="t-tarjetas">Una tarjeta para cada canción</h2>
+      <p class="side">Siete diseños en tema claro u oscuro, listos para historias de Instagram, estados de WhatsApp y TikTok: la vista previa marca lo que tapa cada app y el diseño lo deja libre. Se copian con un clic.</p>
+      <div class="strip" tabindex="0" aria-label="Diseños de tarjeta (desplázate a los lados)"><img src="capturas/tarjetas.png" alt="Seis diseños de tarjeta: Funda, Historia, Vinilo, Polaroid, Entrada de concierto y Letra grande" loading="lazy" width="2590" height="608"></div>
+    </section>
+
+    <section aria-labelledby="t-widget">
+      <div class="split">
+        <div>
+          <h2 id="t-widget">Un widget del tamaño que quieras</h2>
+          <p class="side">Se queda en el escritorio, detrás de las ventanas, como un skin de Rainmeter. Estíralo desde la esquina: si lo haces bajo y ancho, se vuelve una barra. Recuerda dónde lo pusiste en cada monitor.</p>
+        </div>
+        <img src="capturas/widget.png" alt="Widget de SIDE B con el CD girando, la letra y los controles" loading="lazy" width="340" height="560">
+      </div>
+    </section>
+
+    <section id="instalar" aria-labelledby="t-instalar">
+      <h2 id="t-instalar">Instalar</h2>
+      <ol class="steps">
+        <li><b>Descarga el instalador</b> (<code>SideB-Setup-&lt;versión&gt;.exe</code>) desde <a href="https://github.com/Matthew-Garay/SIDE-B/releases/latest">la última versión</a>. Si prefieres no instalar nada, ahí también está <code>SideB.exe</code> suelto.</li>
+        <li><b>Ábrelo.</b> Se instala solo para tu usuario y no pide permisos de administrador.</li>
+        <li><b>Pon música</b> en tu app de siempre. SIDE B la encuentra sola y te pregunta el idioma la primera vez.</li>
+      </ol>
+      <p class="warn"><b>¿Sale «Windows protegió tu PC»?</b> Es SmartScreen: avisa con los programas nuevos que aún no están firmados. Pulsa <b>Más información</b> y luego <b>Ejecutar de todas formas</b>. Para comprobar que el archivo es el original, compara su SHA-256 con el de <code>SHA256SUMS.txt</code> en la misma versión.</p>
+      <p class="warn"><b>¿Usabas «Lado B»?</b> Es la misma app con su nombre definitivo. Instala SIDE B encima: trae solo tu historial, tus portadas, tu sesión de Spotify y tus ajustes.</p>
+    </section>
+
+    <section id="guias" aria-labelledby="t-guias">
+      <h2 id="t-guias">Guías</h2>
+      <p class="side">La app trae estas mismas guías paso a paso, con un esquema de cada pantalla y botones para copiar.</p>
+      <div class="guides">
+        <div>
+          <h3>Tu app de música</h3>
+          <ul class="apps">
+            <li><b>Spotify:</b> la app o open.spotify.com. Pon una canción y listo.</li>
+            <li><b>YouTube Music:</b> music.youtube.com en Chrome, Edge o Firefox, o su app de escritorio. Deja la pestaña abierta.</li>
+            <li><b>Apple Music:</b> la app de Microsoft Store, iTunes o music.apple.com.</li>
+            <li><b>Deezer, TIDAL y Amazon Music:</b> su app de escritorio o su web, con la pestaña abierta.</li>
+            <li><b>Otras:</b> VLC, MusicBee, foobar2000, AIMP, Winamp o cualquier web que salga en los controles multimedia de Windows.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Conectar tu cuenta de Spotify (opcional)</h3>
+          <p>Añade tu cola, la búsqueda, tus listas y «me gusta». Spotify pide que cada persona registre una app gratis en su cuenta, una sola vez:</p>
+          <ol class="steps">
+            <li><b>Entra</b> en <a href="https://developer.spotify.com/dashboard">developer.spotify.com/dashboard</a> con tu cuenta.</li>
+            <li><b>Pulsa «Create app»</b>: nombre <code>SIDE B</code>, cualquier descripción y en Redirect URIs <code>http://127.0.0.1:8765/callback</code>. Marca Web API y guarda.</li>
+            <li><b>Copia el Client ID</b> y pégalo en SIDE B. El Client secret no hace falta.</li>
+          </ol>
+          <p class="note">Spotify pide Premium para crear la app y cierra la sesión cada 180 días; SIDE B avisa antes y se reconecta con un clic.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="privacidad" aria-labelledby="t-privacidad">
+      <h2 id="t-privacidad">Privado por diseño</h2>
+      <p class="side">Sin cuentas, analíticas ni telemetría. Todo corre en tu equipo; solo se conecta a LRCLIB para las letras, a iTunes y Deezer para las portadas y, si la conectas, a tu cuenta de Spotify. El historial se queda en <code>%APPDATA%\SideB</code>.</p>
+    </section>
+  </main>
+
+  <footer>
+    <span>Creado por <a href="https://github.com/Matthew-Garay">Matthew Garay</a></span>
+    <a href="https://github.com/Matthew-Garay/SIDE-B/blob/main/LICENSE">Licencia MIT</a>
+    <a href="https://github.com/Matthew-Garay/SIDE-B/issues/new/choose">Reportar un problema</a>
+    <a href="https://github.com/Matthew-Garay/SIDE-B/blob/main/CONTRIBUTING.md">Contribuir</a>
+    <span>SIDE B es un proyecto independiente, sin relación con Spotify, YouTube Music, Apple Music, iTunes, Deezer, TIDAL, Amazon Music, LRCLIB, Microsoft Windows, Instagram, WhatsApp ni TikTok. Sus nombres son marcas de sus dueños.</span>
+  </footer>
+</div>
+</body>
+</html>

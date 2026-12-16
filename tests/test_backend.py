@@ -1,0 +1,259 @@
+"""Pruebas del ayudante (servidor local) y de los ajustes del widget.
+
+    .venv\\Scripts\\python -m unittest discover -s tests -v
+"""
+import http.client
+import json
+import os
+import sys
+import tempfile
+import threading
+import unittest
+from functools import partial
+from http.server import ThreadingHTTPServer
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import server  # noqa: E402
+
+OK_HOST = f"{server.HOST}:{server.PORT}"
+
+
+class Ayudante(unittest.TestCase):
+    """Un servidor real en un puerto libre; nunca se manda una orden válida (movería tu música)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.httpd = ThreadingHTTPServer(("127.0.0.1", 0), partial(server.Handler, directory=str(server.WEB)))
+        threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.httpd.shutdown()
+
+    def req(self, method, path, body=None, host=OK_HOST, **headers):
+        c = http.client.HTTPConnection("127.0.0.1", self.httpd.server_address[1], timeout=10)
+        c.request(method, path, body=body, headers={"Host": host, **headers})
+        r = c.getresponse()
+        data = r.read()
+        c.close()
+        return r.status, data
+
+    def control(self, payload, **headers):
+        return self.req("POST", "/control", json.dumps(payload), **{"X-Mono": "1", "Content-Type": "application/json", **headers})[0]
+
+    def test_autocomprobacion(self):
+        server.self_check()  # letras, portadas HD, FFT, estadísticas y Spotify
+
+    def test_pagina_y_motor_3d_locales(self):
+        st, html = self.req("GET", "/")
+        self.assertEqual(st, 200)
+        self.assertIn(b'"three": "./vendor/three.module.js"', html)  # sin depender de internet
+        self.assertEqual(self.req("GET", "/vendor/three.module.js")[0], 200)
+
+    def test_ordenes_solo_desde_la_propia_pagina(self):
+        self.assertEqual(self.req("POST", "/control", "{}")[0], 403)  # sin la cabecera propia
+        self.assertEqual(self.control({"action": "toggle"}, Host="evil.example:8765"), 403)  # DNS rebinding
+
+    def test_ordenes_validadas(self):
+        self.assertEqual(self.control({"action": "borrar_todo"}), 400)
+        self.assertEqual(self.control({"action": "volume", "value": 7}), 400)
+        self.assertEqual(self.control({"action": "repeat", "value": True}), 400)
+        self.assertEqual(self.control({"action": "sp_play", "value": "javascript:alert(1)"}), 400)
+        self.assertEqual(self.req("POST", "/control", "x" * 300, **{"X-Mono": "1"})[0], 400)  # demasiado grande
+
+    def test_datos_de_cuenta_protegidos(self):
+        for path in ("/stats", "/sp/status", "/callback", "/covers/" + "0" * 20 + ".jpg"):
+            self.assertEqual(self.req("GET", path, host="evil.example")[0], 403, path)
+        st, body = self.req("GET", "/stats?days=30")
+        self.assertEqual(st, 200)
+        d = json.loads(body)
+        self.assertEqual(d["days"], 30)
+        self.assertEqual(len(d["per_day"]), 30)
+
+    def test_letra_solo_de_la_cancion_actual(self):
+        self.assertEqual(self.req("GET", "/lyrics?id=otra-cancion")[0], 404)
+
+    def test_no_sale_de_la_carpeta_web(self):
+        st, body = self.req("GET", "/../server.py")
+        self.assertFalse(st == 200 and b"def self_check" in body)
+
+
+class AjustesWidget(unittest.TestCase):
+    """Los valores vienen de la página: solo se aceptan los conocidos. Usa un archivo temporal, no el tuyo."""
+
+    def setUp(self):
+        import app
+        self.app = app
+        self.tmp = tempfile.TemporaryDirectory()
+        self.old_cfg, app.CFG = app.CFG, os.path.join(self.tmp.name, "widget.json")
+        self.api = app.Api()
+
+    def tearDown(self):
+        self.app.CFG = self.old_cfg
+        self.tmp.cleanup()
+
+    def test_valores_por_defecto(self):
+        st = self.api.widget_settings()
+        self.assertEqual((st["layer"], st["locked"], st["first"]), ("desktop", True, True))
+
+    def test_rechaza_valores_desconocidos(self):
+        for key, value in (("layer", "encima"), ("locked", "si"), ("corner", "zz"), ("setup", 1), ("autostart", "on"), ("otra", True)):
+            self.assertFalse(self.api.set_widget(key, value), (key, value))
+
+    def test_guarda_y_recuerda(self):
+        self.assertTrue(self.api.set_widget("locked", False))
+        self.assertTrue(self.api.set_widget("setup", True))
+        self.assertTrue(self.api.set_widget("corner", "br"))  # widget cerrado: se aplica al abrirlo
+        with open(self.app.CFG, encoding="utf-8") as f:
+            saved = json.load(f)
+        self.assertEqual((saved["locked"], saved["setup"], saved["corner"]), (False, True, "br"))
+        self.assertFalse(self.app.Api().widget_settings()["first"])
+
+    def test_posicion_por_monitores(self):
+        from types import SimpleNamespace as S
+        from unittest import mock
+        portatil = [S(x=0, y=0, width=1920, height=1080)]
+        con_monitor = portatil + [S(x=1920, y=0, width=2560, height=1440)]
+        with mock.patch.object(self.app.webview, "screens", portatil, create=True):
+            self.api._widget_moved(100, 200)
+        with mock.patch.object(self.app.webview, "screens", con_monitor, create=True):
+            self.api._widget_moved(3000, 50)
+        pos = self.app.Api()._cfg["pos"]
+        self.assertEqual(pos[self.app.screens_key(portatil)], [100, 200])  # cada disposición guarda la suya
+        self.assertEqual(pos[self.app.screens_key(con_monitor)], [3000, 50])
+        self.assertEqual(self.app.screens_key(list(reversed(con_monitor))), self.app.screens_key(con_monitor))
+
+
+
+class ClientIdIncluido(unittest.TestCase):
+    """Con el Client ID de SIDE B basta iniciar sesión; uno guardado por el usuario manda."""
+
+    def setUp(self):
+        import spotify_api
+        self.sp, self.tmp = spotify_api, tempfile.TemporaryDirectory()
+        self.old = (spotify_api.FILE, spotify_api.DIR, spotify_api.BUILTIN_ID)
+        spotify_api.DIR = self.tmp.name
+        spotify_api.FILE = os.path.join(self.tmp.name, "spotify.json")
+
+    def tearDown(self):
+        self.sp.FILE, self.sp.DIR, self.sp.BUILTIN_ID = self.old
+        self.tmp.cleanup()
+
+    def test_incluido_y_propio(self):
+        self.sp.BUILTIN_ID = ""
+        self.assertFalse(self.sp.status()["configured"])
+        self.sp.BUILTIN_ID = "a" * 32
+        self.assertTrue(self.sp.status()["configured"])
+        self.assertEqual(self.sp.load()["client_id"], "a" * 32)
+        self.sp.set_client_id("b" * 32)
+        self.assertEqual(self.sp.load()["client_id"], "b" * 32)
+        self.sp.BUILTIN_ID = "no-valido"
+        os.remove(self.sp.FILE)
+        self.assertFalse(self.sp.status()["configured"])
+
+    def test_api_de_2026(self):
+        """Búsqueda con 10 como máximo y «me gusta» por /me/library (sin llamar a Spotify)."""
+        calls, real = [], self.sp.api
+        def fake(method, path, body=None, retry=True):
+            calls.append((method, path))
+            return {"item": {"id": "x" * 22}} if "currently-playing" in path else [True] if "contains" in path else {}
+        self.sp.api = fake
+        try:
+            self.sp.search("al2")
+            self.assertIn("limit=10", calls[-1][1])
+            self.assertTrue(self.sp.liked()["liked"])
+            self.assertTrue(calls[-1][1].startswith("/me/library/contains?uris=spotify%3Atrack%3A"))
+            self.sp.like(True)
+            self.assertEqual(calls[-1][0], "PUT")
+            self.assertTrue(calls[-1][1].startswith("/me/library?uris="))
+        finally:
+            self.sp.api = real
+
+    def test_sesion_caducada(self):
+        """A los 180 días Spotify responde invalid_grant: se marca para volver a conectar y se cuentan los días."""
+        import time
+        from urllib.error import HTTPError
+        self.sp.save({"client_id": "a" * 32, "refresh_token": "r", "expires": 0, "auth_at": time.time() - 175 * 86400})
+        self.assertEqual(self.sp.status()["days_left"], 5)
+        real = self.sp._token
+        def caducado(form):
+            raise HTTPError("u", 400, "invalid_grant", {}, None)
+        self.sp._token = caducado
+        try:
+            with self.assertRaises(self.sp.SpotifyError) as e:
+                self.sp._access()
+            self.assertEqual(e.exception.kind, "expired")
+        finally:
+            self.sp._token = real
+        st = self.sp.status()
+        self.assertTrue(st["expired"] and st["configured"] and not st["connected"])
+
+
+
+class Portadas(unittest.TestCase):
+    """Portadas del historial: copia local segura y la del álbum para canciones sin portada."""
+
+    def setUp(self):
+        import stats
+        self.st, self.tmp = stats, tempfile.TemporaryDirectory()
+        self.old = stats.COVERS
+        stats.COVERS = os.path.join(self.tmp.name, "covers")
+
+    def tearDown(self):
+        self.st.COVERS = self.old
+        self.tmp.cleanup()
+
+    def test_guardar_y_leer(self):
+        jpg = bytes([0xFF, 0xD8, 0xFF]) + b"x" * 50
+        url = self.st.save_cover("image/jpeg", jpg)
+        self.assertTrue(url.startswith("/covers/") and url.endswith(".jpg"))
+        self.assertEqual(self.st.read_cover(url[8:]), ("image/jpeg", jpg))
+        self.assertIsNone(self.st.save_cover("text/html", b"<b>"))
+        for mala in ("../history.jsonl", "..%2fx.jpg", "a.jpg", url[8:].replace(".jpg", ".exe")):
+            self.assertIsNone(self.st.read_cover(mala))
+
+    def test_portada_del_album(self):
+        h = os.path.join(self.tmp.name, "h.jsonl")
+        with open(h, "w", encoding="utf-8") as f:
+            f.write(json.dumps({"t": 2e9, "title": "A", "artist": "X", "album": "Disco", "art": "u"}) + "\n")
+            f.write(json.dumps({"t": 2e9, "title": "B", "artist": "X", "album": "Disco", "art": None}) + "\n")
+        s = self.st.summary(7, now=2e9 + 60, history=h, minutes=os.path.join(self.tmp.name, "m.json"))
+        self.assertEqual({t["title"]: t["art"] for t in s["top_tracks"]}, {"A": "u", "B": "u"})
+
+
+
+class Migracion(unittest.TestCase):
+    """De Lado B a SIDE B, con carpetas temporales: nunca toca tus datos ni el registro."""
+
+    def setUp(self):
+        import app
+        self.app = app
+        self.tmp = tempfile.TemporaryDirectory()
+        self.appdata, self.pics = os.path.join(self.tmp.name, "AppData"), os.path.join(self.tmp.name, "Pictures")
+        os.makedirs(os.path.join(self.appdata, "LadoB", "webview"))
+        os.makedirs(os.path.join(self.pics, "Lado B"))
+        for rel, text in (("LadoB/history.jsonl", "{}\n"), ("LadoB/webview/ajustes", "x"), ("../Pictures/Lado B/t.png", "p")):
+            with open(os.path.join(self.appdata, rel), "w", encoding="utf-8") as f:
+                f.write(text)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_trae_todo_una_sola_vez(self):
+        self.assertEqual(self.app.migrate_from_lado_b(self.appdata, self.pics), (True, True))
+        self.assertTrue(os.path.isfile(os.path.join(self.appdata, "SideB", "history.jsonl")))
+        self.assertTrue(os.path.isfile(os.path.join(self.appdata, "SideB", "webview", "ajustes")))  # idioma, tema, formato…
+        self.assertTrue(os.path.isfile(os.path.join(self.pics, "SIDE B", "t.png")))
+        self.assertFalse(os.path.exists(os.path.join(self.appdata, "LadoB")))
+        self.assertEqual(self.app.migrate_from_lado_b(self.appdata, self.pics), (False, False))  # la segunda vez no hace nada
+
+    def test_no_pisa_datos_nuevos(self):
+        os.makedirs(os.path.join(self.appdata, "SideB"))
+        self.assertEqual(self.app.migrate_from_lado_b(self.appdata, self.pics)[0], False)
+        self.assertTrue(os.path.isdir(os.path.join(self.appdata, "LadoB")))  # lo viejo se queda donde estaba
+
+    def test_carpeta_imagenes_real(self):
+        self.assertTrue(os.path.isdir(self.app.pictures_dir()))
+
+if __name__ == "__main__":
+    unittest.main()
