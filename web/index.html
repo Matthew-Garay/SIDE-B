@@ -71,6 +71,8 @@
   /* marca: el reverso de un CD; gira despacio mientras suena música */
   .brand { position: absolute; top: 14px; left: 24px; margin: 0; display: flex; gap: 10px; align-items: center;
     font-size: 21px; font-weight: 800; letter-spacing: -.035em; }
+  button.brand { padding: 0; border: 0; background: none; color: inherit; font-family: inherit; cursor: pointer; border-radius: 8px; }
+  button.brand:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
   .brand .logo { width: 30px; height: 30px; }
   .playing .logo { animation: logo-spin 4s linear infinite; }
   @keyframes logo-spin { to { transform: rotate(1turn); } }
@@ -196,6 +198,15 @@
   .credits { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; }
   .credits p { margin: 0 0 4px; } .credits .msg { color: var(--muted); font-size: 12px; }
   .credits h3 { margin: 0 0 6px; font-size: 13px; }
+  .about-dlg .credits { margin-top: 4px; border-top: 0; padding-top: 0; font-size: 14px; }
+  .about-ver { font-size: 15px; }
+  .about-data { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 14px 0; }
+  .about-data dt { color: var(--muted); } .about-data dd { margin: 0; }
+  .about-data a { color: inherit; text-underline-offset: 3px; }
+  .about-data code { font-size: 12px; }
+  .about-btn { width: 100%; justify-content: center; }
+  /* la interfaz crece y se encoge con la pantalla (--ui lo calcula app.js); el móvil y el widget tienen su propio diseño */
+  @media (min-width: 992px) { html:not(.widget) .mono :is(.brand, .status, .topbar, .lyrics, .meta, .controls, .hint) { zoom: var(--ui, 1); } }
   .about-links { display: flex; flex-wrap: wrap; gap: 4px 14px; }
   .about-links a { color: inherit; text-underline-offset: 3px; }
   .tut-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; list-style: none; margin: 0; padding: 0; counter-reset: paso; }
@@ -478,7 +489,7 @@
 
     <button class="wgrip" id="wgrip" aria-label="Cambiar el tamaño del widget (arrastra o usa las flechas)" title="Arrastra para cambiar el tamaño"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10 10 20M20 15l-5 5M20 20h0"/></svg></button>
     <button class="amb-exit" id="ambExit">Salir del modo fondo <kbd>Esc</kbd></button>
-    <p class="brand"><img class="logo" src="logo.svg" alt="">SIDE B</p>
+    <button type="button" class="brand" id="about" title="Acerca de SIDE B"><img class="logo" src="logo.svg" alt="">SIDE B</button>
     <p class="status" role="status"><span class="dot" id="dot"></span><span id="status">Conectando con el ayudante…</span></p>
     <div class="topbar">
       <div class="formats" role="group" aria-label="Formato">
@@ -488,7 +499,7 @@
       </div>
       <button class="round theme-btn" aria-label="Cambiar tema"><svg viewBox="0 0 24 24" aria-hidden="true"></svg></button>
     </div>
-    <p class="hint" id="hint"><span><kbd>←</kbd><kbd>→</kbd> historial</span> <span><kbd>Espacio</kbd> voltear</span> <span><kbd>K</kbd> reproducir</span> <span><kbd>L</kbd> letra</span> <span><kbd>P</kbd> giro</span> <span><kbd>F</kbd> pantalla completa</span> <span><kbd>S</kbd> compartir</span> <span><kbd>W</kbd> tu semana</span> <span><kbd>V</kbd> estilo del espectro</span> <span><kbd>?</kbd> atajos</span></p>
+    <p class="hint" id="hint"><span><kbd>←</kbd><kbd>→</kbd> historial</span> <span><kbd>Espacio</kbd> voltear</span> <span><kbd>K</kbd> reproducir</span> <span><kbd>L</kbd> letra</span> <span><kbd>P</kbd> giro</span> <span><kbd>F</kbd> pantalla completa</span> <span><kbd>C</kbd> portada</span> <span><kbd>S</kbd> compartir</span> <span><kbd>W</kbd> tu semana</span> <span><kbd>V</kbd> estilo del espectro</span> <span><kbd>?</kbd> atajos</span></p>
 
     <div class="meta" aria-live="polite">
       <p class="kicker" id="kicker"></p>
@@ -542,6 +553,7 @@
       <button id="towidget" class="desktop-only" hidden title="Abrir el widget de escritorio">Widget</button>
       <button id="wsettings" class="desktop-only" hidden title="Posición, bloqueo, tamaño, formato, capa e inicio con Windows">Ajustes</button>
       <button id="full" class="icon" aria-pressed="false" aria-label="Pantalla completa" title="Pantalla completa (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <button id="cover" class="icon" aria-label="Ver portada" title="Ver la portada en grande (C)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="9.5" cy="9.5" r="1.6"/><path d="M20 15l-4.5-4.5L6 20"/></svg></button>
       <button id="share" class="icon" aria-label="Compartir tarjeta de la canción" title="Crear imagen para compartir (S)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></button>
       <button id="week" class="icon" aria-label="Tu semana en SIDE B" title="Tu semana: lo más escuchado (W)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg></button>
       <button id="help" aria-expanded="false" aria-controls="hint" aria-label="Atajos de teclado" title="Atajos de teclado (?)">?</button>
@@ -622,6 +634,7 @@
     <button class="round" id="wsClose" aria-label="Cerrar" title="Cerrar (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <form class="ws-form" method="dialog">
+    <button type="button" class="btn about-btn" id="wsAbout">Acerca de SIDE B: créditos y datos</button>
     <label>Idioma<select id="wsLang"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option></select></label>
     <label>App de música<select id="wsSource"><option value="auto">La que esté sonando</option><option value="spotify">Spotify</option><option value="youtube">YouTube Music</option><option value="applemusic">Apple Music</option><option value="deezer">Deezer</option><option value="tidal">TIDAL</option><option value="amazon">Amazon Music</option></select></label>
     <label>Ahorro de energía<select id="wsSaver"><option value="battery">Solo con batería</option><option value="on">Siempre (30 fps)</option><option value="off">Desactivado</option></select></label>
@@ -635,13 +648,24 @@
     <p class="msg" id="wsMsg" role="status"></p>
     <button class="btn">Listo</button>
   </form>
-  <footer class="credits" aria-labelledby="aboutTitle">
-    <h3 id="aboutTitle">Acerca de</h3>
-    <p><b>SIDE B</b> 1.3.0 · creado por <b>Matthew Garay</b> · licencia MIT</p>
+</dialog>
+<dialog class="wrapped wset about-dlg" id="aboutDlg" aria-labelledby="aboutTitle">
+  <div class="wr-head">
+    <img class="logo" src="logo.svg" alt="">
+    <div><p class="kicker">SIDE B</p><h2 id="aboutTitle">Acerca de</h2></div>
+    <button class="round" id="aboutClose" aria-label="Cerrar" title="Cerrar (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="credits">
+    <p class="about-ver"><b>SIDE B</b> 1.3.0 · creado por <b>Matthew Garay</b> · licencia MIT</p>
+    <dl class="about-data">
+      <dt>Creado por</dt><dd><b>Matthew Garay</b> · <a href="https://github.com/Matthew-Garay" target="_blank" rel="noopener">Perfil en GitHub</a></dd>
+      <dt>Licencia</dt><dd>MIT: libre para usar, cambiar y compartir</dd>
+      <dt>Tus datos</dt><dd>Solo en tu equipo, en <code>%APPDATA%\SideB</code>. No hay cuentas ni telemetría.</dd>
+    </dl>
     <p class="about-links"><a href="https://github.com/Matthew-Garay/SIDE-B" target="_blank" rel="noopener">Código fuente</a><a href="https://github.com/Matthew-Garay/SIDE-B/releases" target="_blank" rel="noopener">Novedades</a><a href="https://github.com/Matthew-Garay/SIDE-B/issues/new/choose" target="_blank" rel="noopener">Reportar un problema</a><a href="https://github.com/Matthew-Garay/SIDE-B/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">Licencias de terceros</a></p>
     <p class="msg">SIDE B es un proyecto independiente: no está afiliado a Spotify, YouTube Music, Apple Music, iTunes, Deezer, TIDAL, Amazon Music, LRCLIB, Microsoft Windows, Instagram, TikTok ni WhatsApp, ni lo patrocinan o aprueban. Sus nombres son marcas de sus dueños.</p>
     <p class="msg">Letras: LRCLIB · Portadas: iTunes y Deezer · 3D: three.js · Audio: PyAudioWPatch</p>
-  </footer>
+  </div>
 </dialog>
 <script type="module" src="app.js" onerror="sidebLog('módulo', 'app.js o el motor 3D no se pudieron cargar')"></script>
 </body>

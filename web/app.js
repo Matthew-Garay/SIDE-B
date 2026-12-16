@@ -1244,6 +1244,8 @@ function drawInk(dt) {
 function resize() {
   W = stage.clientWidth; H = stage.clientHeight; DPR = Math.min(devicePixelRatio || 1, dprCap);
   isMobile = innerWidth <= 991;
+  // escala de la interfaz: 1 en 1440×860; más grande en monitores 2K/4K, más pequeña en portátiles (sin bajar de 0,8)
+  document.documentElement.style.setProperty('--ui', isWidget ? 1 : clamp(Math.min(innerWidth / 1440, innerHeight / 860), 0.8, 1.7).toFixed(3));
   renderer.setPixelRatio(DPR);
   renderer.setSize(W, H, false);
   ink.width = W * DPR; ink.height = H * DPR;
@@ -1584,6 +1586,11 @@ function showFallback() {
 }
 
 let statusHold = 0; // un error se queda visible 4 s aunque lleguen datos nuevos
+function showCover() { // la portada del disco de delante, en grande
+  const s = slots[targetIndex()];
+  if (s?.img) openViewer(s); else setStatus('Esta canción no tiene portada.', 'bad', true);
+}
+const openAbout = () => { if (!$('aboutDlg').open) $('aboutDlg').showModal(); };
 function setStatus(text, kind, sticky) {
   if (!sticky && Date.now() < statusHold) return;
   if (sticky) statusHold = Date.now() + 4000;
@@ -1690,6 +1697,7 @@ function bindInput() {
     else if (e.key === 'l' || e.key === 'L') toggleLyrics();
     else if (e.key === '?') toggleHint();
     else if (e.key === 's' || e.key === 'S') shareCard();
+    else if (e.key === 'c' || e.key === 'C') showCover();
     else if (e.key === 'w' || e.key === 'W') openWeek();
     else if (e.key === 'v' || e.key === 'V') { // estilo del espectro: anillo, onda o puntos
       viz = VIZ[(VIZ.indexOf(viz) + 1) % VIZ.length];
@@ -1723,6 +1731,10 @@ function bindInput() {
   on($('mute'), 'click', () => setVolume(+$('vol').value ? 0 : lastVol || 0.5));
   on($('help'), 'click', toggleHint);
   on($('share'), 'click', shareCard);
+  on($('cover'), 'click', showCover);
+  on($('about'), 'click', openAbout);
+  on($('wsAbout'), 'click', openAbout);
+  on($('aboutClose'), 'click', () => $('aboutDlg').close());
   document.querySelectorAll('#cardStyles button').forEach((b) => on(b, 'click', () => {
     cardStyle = b.dataset.style; try { localStorage.setItem('mono-card', cardStyle); } catch {}
     renderCardPreview();

@@ -154,6 +154,7 @@ Tecla **W**: minutos escuchados, canciones, tu hora favorita y el top 10 de canc
 | P | Detener el giro (la música sigue) |
 | F | Pantalla completa (Esc para salir) |
 | V | Estilo del espectro |
+| C | Ver la portada en grande |
 | S | Crear tarjeta para compartir |
 | W | Tu semana / mes / año |
 | ? | Ver todos los atajos |
@@ -257,7 +258,7 @@ Las funciones de la cuenta de Spotify (cola, búsqueda, listas y «me gusta») e
 
 ## Créditos
 
-Creado por **Matthew Garay** ([GitHub](https://github.com/Matthew-Garay)). En la app: **Ajustes › Acerca de**.
+Creado por **Matthew Garay** ([GitHub](https://github.com/Matthew-Garay)). En la app: pulsa el logo **SIDE B** de arriba a la izquierda, o **Ajustes › Acerca de SIDE B**.
 
 Usa:
 - [three.js](https://threejs.org) para el 3D;

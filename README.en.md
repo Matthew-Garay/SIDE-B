@@ -129,6 +129,7 @@ Key **W**: minutes listened, plays, your favorite hour and your top 10 songs and
 | P | Stop spinning (the music keeps playing) |
 | F | Fullscreen (Esc to exit) |
 | V | Spectrum style |
+| C | View the cover full size |
 | S | Create a share card |
 | W | Your week / month / year |
 | ? | All shortcuts |
@@ -197,7 +198,7 @@ build.bat [version]               :: dist\SideB.exe and the installer
 
 ## Credits
 
-Made by **Matthew Garay** ([GitHub](https://github.com/Matthew-Garay)). In the app: **Settings › About**.
+Made by **Matthew Garay** ([GitHub](https://github.com/Matthew-Garay)). In the app: click the **SIDE B** logo at the top left, or **Settings › About SIDE B**.
 
 Built with [three.js](https://threejs.org), [pywebview](https://pywebview.flowrl.com), [PyAudioWPatch](https://github.com/s0d3s/PyAudioWPatch), lyrics from [LRCLIB](https://lrclib.net) and covers from iTunes and Deezer. Font: [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) (OFL-1.1), bundled.
 
