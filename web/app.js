@@ -189,6 +189,14 @@ function normalFromHeight(h, size, strength) {
   return t;
 }
 
+function plasticNormal() { // piel de naranja del plástico inyectado: rompe el brillo perfecto de lo dibujado por ordenador
+  const S = 256, h = new Float32Array(S * S);
+  for (let i = 0; i < S * S; i++) h[i] = Math.random();
+  for (let k = 0; k < 2; k++) for (let i = 0; i < S * S; i++) h[i] = (h[i] + h[(i + 1) % (S * S)] + h[(i + S) % (S * S)]) / 3; // grano suave
+  const t = normalFromHeight(h, S, 1.2);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6);
+  return t;
+}
 function grainNormal() { // grano fino + arañazos circulares de CD
   const S = 512, [c, g] = canvas(S);
   g.fillStyle = '#808080'; g.fillRect(0, 0, S, S);
@@ -274,6 +282,11 @@ function roundedRect(w, h, r) {
   s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
   return s;
 }
+function rbox(w, h, d, r = 0.05) { // caja con cantos redondeados: el canto atrapa un hilo de luz, como el plástico moldeado
+  const b = Math.min(r, d / 3), c = Math.min(r, (Math.min(w, h) - 2 * b) / 2 - 1e-3);
+  return new THREE.ExtrudeGeometry(roundedRect(w - 2 * b, h - 2 * b, c), { depth: d - 2 * b, bevelThickness: b, bevelSize: b, bevelSegments: 3, curveSegments: 5 })
+    .translate(0, 0, -(d - 2 * b) / 2);
+}
 function reelHub() { // buje blanco con 6 dientes hacia dentro, como el de una cinta real
   const s = new THREE.Shape(); s.absarc(0, 0, 0.045, 0, TAU, false);
   const hole = new THREE.Path();
@@ -345,7 +358,7 @@ const geo = {
   cTapeRun: new THREE.PlaneGeometry(0.84, 0.012).translate(0, -0.4, 0.0713), // cinta tensa en la abertura de abajo
   cLead: new THREE.PlaneGeometry(1, 1),
   // tocadiscos (el plato está en el origen; la base se desplaza a la derecha por el brazo)
-  tPlinth: new THREE.BoxGeometry(2.5, 1.9, 0.16).translate(0.35, 0, -0.12),
+  tPlinth: rbox(2.5, 1.9, 0.16, 0.035).translate(0.35, 0, -0.12),
   tPlatter: new THREE.CylinderGeometry(0.86, 0.86, 0.04, 96).rotateX(Math.PI / 2).translate(0, 0, -0.02),
   tSpindle: new THREE.CylinderGeometry(0.02, 0.02, 0.04, 16).rotateX(Math.PI / 2).translate(0, 0, 0.02),
   tBase: new THREE.CylinderGeometry(0.13, 0.15, 0.08, 48).rotateX(Math.PI / 2),
@@ -365,15 +378,14 @@ const geo = {
   tSlot: new THREE.PlaneGeometry(0.025, 0.5).translate(1.45, -0.25, -0.0395),
   tLed: new THREE.CircleGeometry(0.018, 16).translate(1.48, -0.66, -0.0395),
   // reproductor de DVD: cuerpo arriba y bandeja con hueco para el disco (radio 1)
-  dvdBody: new THREE.BoxGeometry(2.5, 0.42, 0.42).translate(0, 1.32, 0.08),
+  dvdBody: rbox(2.5, 0.42, 0.42, 0.04).translate(0, 1.32, 0.08),
   dvdScreen: new THREE.PlaneGeometry(0.8, 0.16).translate(0.6, 1.32, 0.291),
   dvdTray: new THREE.BoxGeometry(2.2, 2.3, 0.04).translate(0, 0.02, -0.05),
   dvdWell: new THREE.CircleGeometry(1.03, 96).translate(0, 0, -0.029),
-  dvdLip: new THREE.BoxGeometry(2.2, 0.06, 0.1).translate(0, -1.12, -0.02),
+  dvdLip: rbox(2.2, 0.06, 0.1, 0.02).translate(0, -1.12, -0.02),
   // pletina de cassette: cuerpo detrás, hueco, teclas y puerta ahumada con bisagra abajo
-  deckBody: new THREE.BoxGeometry(2.1, 1.75, 0.22).translate(0, -0.12, -0.19),
+  deckBody: rbox(2.1, 1.75, 0.22, 0.04).translate(0, -0.12, -0.19),
   deckWell: new THREE.PlaneGeometry(1.72, 1.14).translate(0, 0, -0.079),
-  deckKeys: mergeGeometries([0, 1, 2, 3, 4, 5].map((k) => new THREE.BoxGeometry(0.26, 0.12, 0.06).translate(-0.75 + 0.3 * k, -0.84, -0.05))),
   deckDoor: new THREE.PlaneGeometry(1.74, 1.16).translate(0, 0.58, 0),
   deckBar: new THREE.BoxGeometry(1.74, 0.05, 0.03).translate(0, 1.13, 0.01),
   tSticker: coverUV(new THREE.PlaneGeometry(0.9, 0.5), 0.5 / 0.9).rotateY(Math.PI).translate(0.35, 0, -0.2006),
@@ -425,7 +437,7 @@ function sheenTexture() { // dos cuñas de luz opuestas: el reflejo típico de l
   g.fillStyle = cg; g.fillRect(0, 0, S, S);
   return new THREE.CanvasTexture(c);
 }
-const maps = renderer ? { grain: grainNormal(), back: backNormal(), hub: hubTexture(), dust: dustTexture(), sheen: sheenTexture() } : {};
+const maps = renderer ? { grain: grainNormal(), back: backNormal(), hub: hubTexture(), dust: dustTexture(), sheen: sheenTexture(), plastic: plasticNormal() } : {};
 const blank = new THREE.DataTexture(new Uint8Array([235, 236, 239, 255]), 1, 1);
 blank.needsUpdate = true;
 const clearTex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
@@ -453,7 +465,8 @@ const mats = renderer ? {
   window: new THREE.MeshPhysicalMaterial({ color: 0x050506, roughness: 0.15, clearcoat: 1 }),
   head: new THREE.MeshPhysicalMaterial({ color: 0x2a2a2e, roughness: 0.6 }),
   reel: new THREE.MeshPhysicalMaterial({ color: 0xf4f4f4, roughness: 0.5, side: THREE.DoubleSide }),
-  plinth: new THREE.MeshPhysicalMaterial({ color: 0xecebe6, roughness: 0.55, clearcoat: 0.35 }),
+  plinth: new THREE.MeshPhysicalMaterial({ color: 0xe6e4de, roughness: 0.48, clearcoat: 0.25, clearcoatRoughness: 0.35,
+    normalMap: maps.plastic, normalScale: new THREE.Vector2(0.12, 0.12) }),
   platter: new THREE.MeshPhysicalMaterial({ color: 0x2b2c30, roughness: 0.35, metalness: 0.8 }),
   chrome: new THREE.MeshPhysicalMaterial({ color: 0xd9dce1, roughness: 0.18, metalness: 1 }),
   door: new THREE.MeshPhysicalMaterial({ color: 0x1a1a1e, transparent: true, opacity: 0.24, roughness: 0.05, clearcoat: 1, depthWrite: false, side: THREE.DoubleSide }),
@@ -614,7 +627,7 @@ function buildDiscs() {
   devices.strobe = strobeMesh(); devices.strobe.position.z = 0.0005; devices.vinyl.add(devices.strobe);
   devices.vinyl.position.z = -0.008; // la cara del plato justo bajo el disco
   devices.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false, toneMapped: false }));
-  devices.shadow.position.set(0, -0.12, -0.42); devices.shadow.renderOrder = -1;
+  devices.shadow.position.set(0, -0.34, -0.42); devices.shadow.renderOrder = -1; // cae hacia abajo: la luz fuerte es cenital
   const lid = new THREE.Group(), booklet = mesh(geo.caseBook, new THREE.MeshStandardMaterial({ map: blank, roughness: 0.55, side: THREE.DoubleSide }));
   lid.position.set(-1.1, 0, 0.035); lid.add(mesh(geo.caseLid, mats.caseClear), booklet);
   devices.jewel.add(mesh(geo.caseTray, mats.caseTray), mesh(geo.caseSpine, mats.caseTray), lid);
@@ -663,7 +676,7 @@ function deckCue(act) { // la pletina reacciona a lo que pides: la tecla se hund
   wake();
 }
 function makeButton(parent, { act, icon, size, pos, travel = 0.012, latch = null }) {
-  const [w, h, dpt] = size, box = new THREE.Mesh(new THREE.BoxGeometry(w, h, dpt), mats.chrome);
+  const [w, h, dpt] = size, box = new THREE.Mesh(rbox(w, h, dpt, Math.min(w, h) * 0.12), mats.chrome);
   box.position.set(...pos);
   const face = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.9, h * 0.9), iconMat(icon));
   face.position.z = dpt / 2 + 0.0008;
@@ -745,10 +758,10 @@ function updateButtons() { // se hunden al pulsar y se quedan abajo si están "e
 const CASE_OPEN = 0.5; // s: el estuche se abre antes de que el CD caiga en la bandeja
 const devices = { cd: new THREE.Group(), cassette: new THREE.Group(), vinyl: new THREE.Group(), jewel: new THREE.Group(), lid: null, booklet: null, shadow: null, tray: null, door: null, arm: null, armAngle: TT_REST, host: -1, t: 0 };
 const SHADOW = { cd: [3.3, 3.5, 0], vinyl: [4.4, 3.4, 0.45], cassette: [3, 2.6, 0], turntable: [2.6, 2, 0.24] }; // ancho, alto, desplazamiento
-function shadowTexture() { // mancha suave: sombra difusa barata (sin shadow maps)
-  const [c, g] = canvas(128), grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grd.addColorStop(0, 'rgba(0,0,0,.55)'); grd.addColorStop(0.55, 'rgba(0,0,0,.22)'); grd.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+function shadowTexture() { // sombra difusa barata (sin shadow maps): la silueta del aparato, muy difuminada
+  const [c, g] = canvas(256);
+  g.filter = 'blur(26px)'; g.fillStyle = 'rgba(0,0,0,.62)';
+  g.beginPath(); g.roundRect(52, 52, 152, 152, 18); g.fill();
   return new THREE.CanvasTexture(c);
 }
 const smooth = (x) => x * x * (3 - 2 * x);
@@ -756,7 +769,7 @@ function updateDevices(dt) {
   const hi = targetIndex(), d = discs[hi];
   if (devices.host !== hi) { devices.host = hi; devices.t = clock.t; d.group.add(devices.cd, devices.cassette, devices.vinyl, devices.shadow, devices.jewel); devices.armAngle = TT_REST; }
   const [sw, sh, sx] = SHADOW[format]; // sombra de contacto: cada aparato tiene su huella
-  devices.shadow.scale.set(sw, sh, 1); devices.shadow.position.x = sx;
+  devices.shadow.scale.set(sw * 1.35, sh * 1.35, 1); devices.shadow.position.x = sx;
   devices.cd.visible = format === 'cd'; devices.cassette.visible = format === 'cassette'; devices.vinyl.visible = format === 'vinyl';
   devices.deckLed.material.color.setHex(hi !== playingIndex() ? 0x3a1210 : current?.playing ? 0x34d058 : 0xffb020);
   const s = 0.85 + 0.15 * smooth(clamp((clock.t - devices.t) / 0.3, 0, 1)); // aparece al cambiar de disco
@@ -2333,7 +2346,7 @@ async function init() {
   on($('spClose'), 'click', () => $('spDlg').close());
   on($('spDlg'), 'close', () => clearInterval(lib.poll));
   if (!renderer) { connect(); return showFallback(); }
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMapping = THREE.NeutralToneMapping; // colores fieles, como una foto de producto (ACES satura y oscurece)
   renderer.toneMappingExposure = 0.86;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   scene.environment = makeEnvironment();
