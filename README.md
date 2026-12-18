@@ -112,6 +112,10 @@ En **Ajustes** (el engranaje) eliges:
 
 <br clear="right">
 
+### Skin para Rainmeter
+
+En [`rainmeter/`](rainmeter/) hay una skin de Rainmeter con la portada, el título, la letra, el espectro y los controles de lo que suena en SIDE B. Copia `rainmeter/SideB` a `Documentos\Rainmeter\Skins` y cárgala. Lee `http://127.0.0.1:8765/now`, que también sirve para tus propios widgets.
+
 ### Tarjeta para compartir
 
 ![Diálogo para compartir con el diseño Funda: la portada con el CD saliendo, el título, una línea de la letra y la barra de tiempo](docs/capturas/tarjeta.png)

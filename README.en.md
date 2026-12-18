@@ -92,6 +92,10 @@ It sits on your wallpaper, behind your windows, and Win+D doesn't hide it.
 
 <br clear="right">
 
+### Rainmeter skin
+
+[`rainmeter/`](rainmeter/) has a Rainmeter skin with the cover, title, lyrics, spectrum and controls of what's playing in SIDE B. Copy `rainmeter/SideB` to `Documents\Rainmeter\Skins` and load it. It reads `http://127.0.0.1:8765/now`, which you can also use for your own widgets.
+
 ### Share cards
 
 ![Share dialog with the Sleeve design: the cover with the CD sliding out, title, a lyric line and the time bar](docs/capturas/tarjeta.png)

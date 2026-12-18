@@ -44,6 +44,12 @@ class Ayudante(unittest.TestCase):
     def test_autocomprobacion(self):
         server.self_check()  # letras, portadas HD, FFT, estadísticas y Spotify
 
+    def test_ahora_suena_para_widgets(self):
+        st, body = self.req("GET", "/now")
+        self.assertEqual(st, 200)
+        d = json.loads(body.decode("utf-8"))
+        self.assertTrue({"title", "artist", "elapsed", "total", "progress", "line", "art_url", "playing"} <= d.keys())
+
     def test_pagina_y_motor_3d_locales(self):
         st, html = self.req("GET", "/")
         self.assertEqual(st, 200)
@@ -220,6 +226,28 @@ class Portadas(unittest.TestCase):
         s = self.st.summary(7, now=2e9 + 60, history=h, minutes=os.path.join(self.tmp.name, "m.json"))
         self.assertEqual({t["title"]: t["art"] for t in s["top_tracks"]}, {"A": "u", "B": "u"})
 
+
+
+class AhoraSuena(unittest.TestCase):
+    """/now: la canción actual en una sola respuesta, para widgets de Rainmeter y similares."""
+    T = {"id": "a", "title": "Canción", "artist": "X", "album": "Y", "app": "Spotify", "playing": True,
+         "position": 10.0, "t": 1000.0, "duration": 200.0, "art": "/art/a?hd"}
+    L = {"synced": [[5.0, "<00:05.00>uno <00:06.00>dos"], [14.0, "tres"], [20.0, "cuatro"]]}
+
+    def test_posicion_al_momento_y_linea_de_letra(self):
+        n = server.now_playing(self.T, self.L, now=1005.0)
+        self.assertEqual((n["position"], n["elapsed"], n["total"], n["progress"]), (15.0, "0:15", "3:20", 0.075))
+        self.assertEqual(n["line"], "tres")
+        self.assertEqual(n["art_url"], f"http://{OK_HOST}/art/a?hd")
+        self.assertEqual(server.now_playing(self.T, self.L, now=996.0)["line"], "uno dos")  # sin las marcas de karaoke
+
+    def test_en_pausa_no_avanza_y_no_pasa_del_final(self):
+        self.assertEqual(server.now_playing({**self.T, "playing": False}, None, now=1500.0)["position"], 10.0)
+        self.assertEqual(server.now_playing(self.T, None, now=9999.0)["elapsed"], "3:20")
+
+    def test_sin_cancion(self):
+        n = server.now_playing({"id": None}, None)
+        self.assertEqual((n["title"], n["playing"], n["art_url"], n["line"], n["total"]), ("", False, "", "", "0:00"))
 
 
 class Migracion(unittest.TestCase):

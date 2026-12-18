@@ -70,6 +70,29 @@ def parse_lrc(text):
     return sorted(out, key=lambda x: x[0])
 
 
+WORD_TAG = re.compile(r"<\d+:\d+(?:\.\d+)?>")  # marcas de karaoke palabra a palabra
+
+
+def now_playing(t, lyr=None, now=None):
+    """La canción actual en una sola respuesta, para widgets externos (Rainmeter): posición calculada al momento,
+    tiempos ya formateados y la línea de letra que suena (si la app ya la tiene)."""
+    now = time.time() if now is None else now
+    dur = float(t.get("duration") or 0)
+    pos = float(t.get("position") or 0) + (now - t["t"] if t.get("playing") and t.get("t") else 0)
+    pos = max(0.0, min(pos, dur) if dur else pos)
+    line = ""
+    for at, text in (lyr or {}).get("synced") or []:
+        if at > pos:
+            break
+        line = " ".join(WORD_TAG.sub("", text).split())
+    mmss = lambda x: f"{int(x) // 60}:{int(x) % 60:02d}"
+    return {"id": t.get("id") or "", "title": t.get("title") or "", "artist": t.get("artist") or "",
+            "album": t.get("album") or "", "app": t.get("app") or "", "playing": bool(t.get("playing")),
+            "position": round(pos, 1), "duration": round(dur, 1), "progress": round(pos / dur, 4) if dur else 0,
+            "elapsed": mmss(pos), "total": mmss(dur), "line": line,
+            "art_url": f"http://{HOST}:{PORT}{t['art']}" if t.get("art") else ""}
+
+
 def lrclib(path, params):
     req = Request(f"https://lrclib.net/api/{path}?{urlencode(params)}", headers=UA)
     with urlopen(req, timeout=8) as r:
@@ -487,6 +510,10 @@ class Handler(SimpleHTTPRequestHandler):
             return self.events()
         if self.path.startswith("/lyrics"):
             return self.lyrics()
+        if u.path == "/now":  # para widgets de Rainmeter: lectura sola, sin datos de la cuenta
+            with state_lock:
+                t = dict(track)
+            return self.json(now_playing(t, lyrics_cache.get(t.get("id"))), ascii=False)
         if self.path == "/volume":
             return self.json({"volume": self.volume()})
         if self.path.startswith("/art/"):
@@ -559,10 +586,10 @@ class Handler(SimpleHTTPRequestHandler):
             print(f"[spotify] {e!r}")
             return {"ok": False, "error": "api", "msg": "Error inesperado al hablar con Spotify."}
 
-    def json(self, obj):
-        out = json.dumps(obj).encode()
+    def json(self, obj, ascii=True):
+        out = json.dumps(obj, ensure_ascii=ascii).encode()  # ascii=False: Rainmeter muestra acentos, no \u00e1
         self.send_response(200)
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(out)))
         self.end_headers()
         self.wfile.write(out)
