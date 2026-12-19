@@ -175,7 +175,12 @@ Estos funcionan aunque SIDE B no esté en primer plano:
 
 ## Conectar tu cuenta de Spotify (opcional)
 
-Sirve para ver tu cola, buscar en todo Spotify, abrir tus listas y guardar en «me gusta». Se conecta desde la pestaña **Cola** del panel lateral, o al principio si eliges Spotify.
+Se conecta desde la pestaña **Cola** del panel lateral, o al principio si eliges Spotify. Con la cuenta conectada tienes:
+- **Cola:** lo que suena y lo que viene. Si está vacía, SIDE B te dice por qué: suena una canción suelta, sin lista ni álbum.
+- **Buscar:** canciones, artistas y álbumes. Abre un artista para ver su discografía, o un álbum para ver sus canciones.
+- **Listas:** tus listas y las que sigues; ábrelas para ver sus canciones.
+- **Reproducir y añadir a la cola** desde cualquier sitio. Una canción de un álbum o una lista suena dentro de ese álbum o lista, así que Spotify sabe qué sigue.
+- **«Me gusta»** de lo que suena, con el corazón de los controles.
 
 ![Paso 2 del tutorial: un esquema del formulario de Spotify con cada casilla señalada y botones para copiar los valores](docs/capturas/tutorial.png)
 
@@ -195,7 +200,8 @@ Spotify pide que cada persona registre una «app» gratis en su cuenta, una sola
 - **La sesión dura 6 meses:** Spotify la cierra 180 días después de iniciar sesión, aunque uses SIDE B todos los días.
   - Una semana antes, SIDE B avisa y la pestaña **Cola** muestra **Renovar sesión**.
   - Si caduca, pulsa **Volver a conectar** (un clic: tu Client ID se queda guardado).
-- **Búsqueda:** Spotify da como mucho 10 resultados por búsqueda a este tipo de apps.
+- **Búsqueda:** Spotify da como mucho 10 resultados de cada tipo por búsqueda a este tipo de apps.
+- **Lo que Spotify ya no permite:** las canciones más escuchadas de un artista, las listas creadas por Spotify (como «Éxitos de hoy»: se pueden reproducir enteras, pero no ver por dentro) y los vídeos o Canvas, que no están en su API.
 
 ## Privacidad
 

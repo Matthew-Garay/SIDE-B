@@ -113,7 +113,7 @@ def fetch_lyrics(t):
 
 
 # ---------- portadas en alta resolución (catálogo público de Apple, gratis y sin clave) ----------
-UA = {"User-Agent": "SideB/1.3 (+https://github.com/Matthew-Garay/SIDE-B)"}
+UA = {"User-Agent": "SideB/1.4 (+https://github.com/Matthew-Garay/SIDE-B)"}
 hd_art, hd_tried, hd_urls = set(), set(), {}  # hd_urls: id -> URL pública de la portada (para el historial)
 cover_urls = {}  # id -> /covers/... copia local de la portada de Windows (si iTunes no tiene la HD)
 
@@ -570,7 +570,9 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             return self.wfile.write(out)
         calls = {"/sp/status": spotify_api.status, "/sp/queue": spotify_api.queue, "/sp/playlists": spotify_api.playlists,
-                 "/sp/liked": spotify_api.liked, "/sp/search": lambda: spotify_api.search(arg("q"))}
+                 "/sp/liked": spotify_api.liked, "/sp/search": lambda: spotify_api.search(arg("q")),
+                 "/sp/artist": lambda: spotify_api.artist(arg("id")), "/sp/album": lambda: spotify_api.album(arg("id")),
+                 "/sp/playlist": lambda: spotify_api.playlist(arg("id"))}
         if path not in calls:
             return self.send_error(404)
         self.json(self.sp(calls[path]))
@@ -602,8 +604,8 @@ class Handler(SimpleHTTPRequestHandler):
             return webbrowser.open(spotify_api.login_url())
         if action == "sp_logout":
             return spotify_api.logout()
-        if action == "sp_play":
-            return spotify_api.play(value)
+        if action == "sp_play":  # una URI, o [canción, álbum/lista] para que suene dentro de su contexto
+            return spotify_api.play(*value) if isinstance(value, list) else spotify_api.play(value)
         if action == "sp_queue":
             return spotify_api.enqueue(value)
         return spotify_api.like(value)
@@ -644,6 +646,9 @@ class Handler(SimpleHTTPRequestHandler):
             elif action == "repeat":
                 if value not in (0, 1, 2) or isinstance(value, bool):
                     raise ValueError("repetir")
+            elif action == "sp_play" and isinstance(value, list):
+                if len(value) != 2 or not all(isinstance(v, str) and spotify_api.URI.match(v) for v in value):
+                    raise ValueError("uri")
             elif action in ("sp_play", "sp_queue"):
                 if not isinstance(value, str) or not spotify_api.URI.match(value):
                     raise ValueError("uri")

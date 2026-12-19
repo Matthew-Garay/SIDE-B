@@ -65,6 +65,9 @@ class Ayudante(unittest.TestCase):
         self.assertEqual(self.control({"action": "volume", "value": 7}), 400)
         self.assertEqual(self.control({"action": "repeat", "value": True}), 400)
         self.assertEqual(self.control({"action": "sp_play", "value": "javascript:alert(1)"}), 400)
+        T, A = "spotify:track:" + "a" * 22, "spotify:album:" + "b" * 22
+        self.assertEqual(self.control({"action": "sp_play", "value": [T, "javascript:x"]}), 400)  # canción dentro de su álbum
+        self.assertEqual(self.control({"action": "sp_play", "value": [T, A, A]}), 400)
         self.assertEqual(self.req("POST", "/control", "x" * 300, **{"X-Mono": "1"})[0], 400)  # demasiado grande
 
     def test_datos_de_cuenta_protegidos(self):
@@ -226,6 +229,67 @@ class Portadas(unittest.TestCase):
         s = self.st.summary(7, now=2e9 + 60, history=h, minutes=os.path.join(self.tmp.name, "m.json"))
         self.assertEqual({t["title"]: t["art"] for t in s["top_tracks"]}, {"A": "u", "B": "u"})
 
+
+
+class SpotifyVistas(unittest.TestCase):
+    """Búsqueda, artista, álbum y lista con la API simulada: nunca llama a Spotify ni toca tu reproducción."""
+
+    def setUp(self):
+        import spotify_api
+        self.sp, self.calls, self.real = spotify_api, [], spotify_api.api
+        img = [{"url": "u300", "width": 300}, {"url": "u64", "width": 64}]
+        alb = {"uri": "spotify:album:" + "b" * 22, "id": "b" * 22, "name": "Disco", "images": img, "artists": [{"name": "X"}],
+               "release_date": "2024-05-01", "total_tracks": 2, "album_type": "album"}
+        trk = {"uri": "spotify:track:" + "a" * 22, "id": "a" * 22, "name": "Tema", "artists": [{"name": "X"}], "track_number": 1}
+        def fake(method, path, body=None, retry=True):
+            self.calls.append((method, path, body))
+            if path.startswith("/search"):
+                return {"tracks": {"items": [{**trk, "album": alb}]}, "artists": {"items": [{"uri": "spotify:artist:" + "c" * 22, "id": "c" * 22, "name": "X", "images": img}]},
+                        "albums": {"items": [alb, None]}}
+            if "/albums?" in path:  # discografía en páginas de 10
+                return {"items": [alb], "next": None if "offset=10" in path else "https://api.spotify.com/v1/artists/" + "c" * 22 + "/albums?offset=10&limit=10"}
+            if path.startswith("/artists/"):
+                return {"uri": "spotify:artist:" + "c" * 22, "id": "c" * 22, "name": "X", "images": img}
+            if path.startswith("/albums/"):
+                return {**alb, "tracks": {"items": [trk]}}
+            if path.startswith("/playlists/" + "d" * 22):
+                return {"items": [{"item": {**trk, "album": alb}}, {"item": trk, "is_local": True}, {"item": None}], "next": None}
+            if path.startswith("/playlists/"):
+                raise self.sp.SpotifyError("api", s=404)
+            return {}
+        spotify_api.api = fake
+
+    def tearDown(self):
+        self.sp.api = self.real
+
+    def test_busca_canciones_artistas_y_albumes(self):
+        r = self.sp.search("x")
+        self.assertEqual((len(r["tracks"]), len(r["artists"]), len(r["albums"])), (1, 1, 1))
+        self.assertEqual((r["albums"][0]["year"], r["albums"][0]["img"]), ("2024", "u64"))
+        self.assertEqual(self.sp.search("  "), {"tracks": [], "artists": [], "albums": []})
+
+    def test_artista_con_discografia_en_paginas(self):
+        r = self.sp.artist("c" * 22)
+        self.assertEqual((r["artist"]["name"], len(r["albums"])), ("X", 2))  # junta las dos páginas
+        with self.assertRaises(ValueError):
+            self.sp.artist("../me")
+
+    def test_album_y_lista(self):
+        r = self.sp.album("b" * 22)
+        self.assertEqual((r["album"]["name"], r["tracks"][0]["img"], r["tracks"][0]["n"]), ("Disco", "u64", 1))
+        self.assertEqual([t["name"] for t in self.sp.playlist("d" * 22)], ["Tema"])  # sin locales ni huecos
+        with self.assertRaises(self.sp.SpotifyError) as e:
+            self.sp.playlist("e" * 22)
+        self.assertEqual(e.exception.kind, "hidden")
+
+    def test_reproducir_dentro_del_album(self):
+        T, A = "spotify:track:" + "a" * 22, "spotify:album:" + "b" * 22
+        self.sp.play(T, A)
+        self.assertEqual(self.calls[-1][2], {"context_uri": A, "offset": {"uri": T}})  # así Spotify sabe qué sigue
+        self.sp.play(T)
+        self.assertEqual(self.calls[-1][2], {"uris": [T]})
+        with self.assertRaises(ValueError):
+            self.sp.play(T, "spotify:artist:" + "c" * 22)
 
 
 class AhoraSuena(unittest.TestCase):

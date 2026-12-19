@@ -2005,10 +2005,10 @@ async function openWeek(days = 7) {
 }
 
 // ---------- Spotify (API web, opcional): cola, búsqueda, listas y "me gusta" ----------
-const lib = { tab: 'lyrics', status: null, q: '', timer: 0, poll: 0 };
+const lib = { tab: 'lyrics', status: null, q: '', timer: 0, poll: 0, view: null }; // view: artista, álbum o lista abiertos
 const spGet = (path) => fetch(path).then((r) => r.json()).catch(() => ({ ok: false, msg: 'Sin conexión con el ayudante.' }));
 function setTab(tab) {
-  lib.tab = tab;
+  lib.tab = tab; lib.view = null;
   document.querySelectorAll('.ptabs [role=tab]').forEach((b) => { const on = b.dataset.tab === tab; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
   $('lyricsBody').hidden = tab !== 'lyrics'; $('libBody').hidden = tab === 'lyrics';
   $('libBody').setAttribute('aria-labelledby', 'tab-' + tab);
@@ -2020,10 +2020,10 @@ const libBox = () => ($('spDlg').open ? $('spBody') : $('libList')); // el asist
 const libMsg = (text) => libBox().replaceChildren(el('p', 'msg', text));
 function trackRow(x, acts) {
   const r = el('div', 'row'), t = el('div', 't'), a = el('div', 'acts');
-  t.append(el('b', null, x.name), el('span', null, x.artists ?? x.sub ?? ''));
+  t.append(el('b', null, x.name), el('span', null, x.sub ?? x.artists ?? ''));
   for (const [label, title, fn] of acts) {
     const b = el('button', null, label);
-    b.type = 'button'; b.title = title; b.setAttribute('aria-label', `${title}: ${x.name}`);
+    b.type = 'button'; b.title = T(title); b.setAttribute('aria-label', `${T(title)}: ${x.name}`); // las filas no pasan por el traductor (llevan nombres)
     b.addEventListener('click', fn);
     a.append(b);
   }
@@ -2032,6 +2032,32 @@ function trackRow(x, acts) {
 }
 const playAct = (x) => ['▶', 'Reproducir', async () => { if ((await command('sp_play', x.uri))?.ok) setStatus('Reproduciendo en Spotify', 'ok', true); }];
 const queueAct = (x) => ['+', 'Añadir a la cola', async () => { if ((await command('sp_queue', x.uri))?.ok) setStatus('Añadida a la cola', 'ok', true); }];
+// dentro de un álbum o una lista la canción suena en su contexto: Spotify sabe qué sigue y la cola no queda vacía
+const playInAct = (x, ctx) => ['▶', 'Reproducir', async () => { if ((await command('sp_play', [x.uri, ctx]))?.ok) setStatus('Reproduciendo en Spotify', 'ok', true); }];
+const openAct = (kind, x) => ['›', 'Abrir', () => { lib.view = { kind, id: x.id || x.uri.split(':').pop(), uri: x.uri, back: lib.view }; renderLib(); }];
+const albumRow = (x) => trackRow({ ...x, sub: [x.artists, x.year].filter(Boolean).join(' · ') }, [playAct(x), openAct('album', x)]);
+async function renderDetail() { // página de un artista, un álbum o una lista, con «Atrás»
+  const v = lib.view, tab = lib.tab;
+  libMsg('Cargando…');
+  const r = await spGet(`/sp/${v.kind}?id=${encodeURIComponent(v.id)}`);
+  if (lib.view !== v || lib.tab !== tab) return;
+  const back = el('button', 'btn', 'Atrás'); back.type = 'button';
+  back.addEventListener('click', () => { lib.view = v.back; renderLib(); });
+  if (!r.ok) return libBox().replaceChildren(back, el('p', 'msg', r.msg));
+  const d = r.data, head = v.kind === 'artist' ? d.artist : v.kind === 'album' ? d.album : null;
+  const all = el('button', 'btn primary', 'Reproducir todo'); all.type = 'button';
+  all.addEventListener('click', async () => { if ((await command('sp_play', v.uri))?.ok) setStatus('Reproduciendo en Spotify', 'ok', true); });
+  const out = [back];
+  if (head) out.push(trackRow({ ...head, sub: v.kind === 'album' ? [head.artists, head.year].filter(Boolean).join(' · ') : T('Artista') }, []));
+  out.push(all);
+  if (v.kind === 'artist') out.push(el('p', 'sec', 'Álbumes y sencillos'), ...(d.albums.length ? d.albums.map(albumRow) : [el('p', 'msg', 'Sin álbumes.')]));
+  else {
+    const rows = v.kind === 'album' ? d.tracks : d;
+    out.push(el('p', 'sec', 'Canciones'), ...(rows.length ? rows.map((x) => trackRow(x, [playInAct(x, v.uri), queueAct(x)])) : [el('p', 'msg', 'Sin canciones.')]));
+  }
+  $('libList').replaceChildren(...out);
+  $('libList').scrollTop = 0;
+}
 async function renderLib() {
   const tab = lib.tab;
   if (tab === 'lyrics') return;
@@ -2046,7 +2072,8 @@ async function renderLib() {
   }
   if (!st.data.configured) return renderSetup();
   if (!st.data.connected) return renderConnect();
-  if (tab === 'search' && !lib.q) return libMsg('Escribe arriba para buscar en todo Spotify.');
+  if (lib.view) return renderDetail();
+  if (tab === 'search' && !lib.q) return libMsg('Busca canciones, artistas o álbumes en todo Spotify.');
   libMsg('Cargando…');
   const r = await spGet(tab === 'queue' ? '/sp/queue' : tab === 'lists' ? '/sp/playlists' : '/sp/search?q=' + encodeURIComponent(lib.q));
   if (lib.tab !== tab) return;
@@ -2057,9 +2084,13 @@ async function renderLib() {
     out.push(el('p', 'sec', 'A continuación'));
     out.push(...(r.data.queue.length ? r.data.queue.map((x) => trackRow(x, [playAct(x)])) : [el('p', 'msg', r.data.current ? 'Spotify no tiene nada en cola: estás escuchando una canción suelta, no una lista ni un álbum. Pon una lista desde «Listas» o añade canciones desde «Buscar».' : 'La cola está vacía. Añade canciones desde «Buscar».')]));
   } else if (tab === 'lists') {
-    out.push(...(r.data.length ? r.data.map((x) => trackRow({ ...x, sub: `${x.count ?? '?'} canciones · ${x.owner || ''}` }, [playAct(x)])) : [el('p', 'msg', 'No tienes listas.')]));
+    out.push(...(r.data.length ? r.data.map((x) => trackRow({ ...x, sub: `${x.count ?? '?'} canciones · ${x.owner || ''}` }, [playAct(x), openAct('playlist', x)])) : [el('p', 'msg', 'No tienes listas.')]));
   } else {
-    out.push(...(r.data.length ? r.data.map((x) => trackRow(x, [playAct(x), queueAct(x)])) : [el('p', 'msg', 'Sin resultados.')]));
+    const { tracks, artists, albums } = r.data;
+    if (!tracks.length && !artists.length && !albums.length) out.push(el('p', 'msg', 'Sin resultados.'));
+    if (tracks.length) out.push(el('p', 'sec', 'Canciones'), ...tracks.map((x) => trackRow(x, [playAct(x), queueAct(x)])));
+    if (artists.length) out.push(el('p', 'sec', 'Artistas'), ...artists.map((x) => trackRow({ ...x, sub: T('Artista') }, [playAct(x), openAct('artist', x)])));
+    if (albums.length) out.push(el('p', 'sec', 'Álbumes'), ...albums.map(albumRow));
   }
   const off = el('button', 'btn', 'Desconectar Spotify');
   off.type = 'button';

@@ -149,7 +149,12 @@ These work even when SIDE B isn't focused:
 
 ## Connect your Spotify account (optional)
 
-It lets you see your queue, search all of Spotify, open your playlists and save to your likes. Connect from the **Queue** tab of the side panel, or at the start if you pick Spotify.
+Connect from the **Queue** tab of the side panel, or at the start if you pick Spotify. Once connected you get:
+- **Queue:** what's playing and what's next. If it's empty, SIDE B tells you why (a single song is playing, with no playlist or album).
+- **Search:** songs, artists and albums. Open an artist to see their discography, or an album to see its songs.
+- **Playlists:** yours and the ones you follow; open them to see their songs.
+- **Play and queue** from anywhere. A song from an album or playlist plays inside it, so Spotify knows what comes next.
+- **Like** what's playing with the heart in the controls.
 
 Spotify asks each person to register a free "app" in their account, once. SIDE B walks you through it in 3 steps, with a diagram of each screen and copy buttons:
 
@@ -162,7 +167,7 @@ Spotify asks each person to register a free "app" in their account, once. SIDE B
    Tick *Web API*, accept the terms and click *Save*.
 3. **Paste the Client ID:** copy it from *Basic Information* and paste it into SIDE B, then click *Connect with Spotify* and accept in your browser. **Don't** copy the *Client secret*: it isn't needed.
 
-**Good to know (Spotify's 2026 rules):** creating developer apps and playing or queueing from another app require Premium; the session lasts 180 days (SIDE B warns a week before and reconnecting is one click); search returns at most 10 results.
+**Good to know (Spotify's 2026 rules):** creating developer apps and playing or queueing from another app require Premium; the session lasts 180 days (SIDE B warns a week before and reconnecting is one click); search returns at most 10 results per type. Spotify no longer lets these apps get an artist's top tracks, look inside playlists made by Spotify (they can still be played whole), or play music videos and Canvas, which aren't in its API.
 
 ## Privacy
 

@@ -25,6 +25,7 @@ CLIENT_ID = re.compile(r"^[0-9a-f]{32}$")
 # Client ID de la app de SIDE B en Spotify: con él basta «Conectar con Spotify». No es secreto (PKCE, sin client secret).
 BUILTIN_ID = ""
 URI = re.compile(r"^spotify:(track|album|playlist|artist):[A-Za-z0-9]{22}$")
+ID = re.compile(r"^[A-Za-z0-9]{22}$")
 MESSAGES = {
     "config": "Falta el Client ID de tu app de Spotify.",
     "auth": "Tu sesión de Spotify caducó o se cerró: vuelve a conectar.",
@@ -34,6 +35,7 @@ MESSAGES = {
     "limit": "Spotify pide esperar {s} s (límite de la API).",
     "net": "Sin conexión con Spotify.",
     "api": "Spotify devolvió un error ({s}).",
+    "hidden": "Spotify no deja ver las canciones de esta lista desde apps como SIDE B (pasa con las listas creadas por Spotify). Puedes reproducirla entera.",
 }
 SESSION_DAYS = 180  # Spotify caduca el refresh token 6 meses después de autorizar, aunque se renueve (desde jul. 2026)
 lock = threading.Lock()
@@ -220,12 +222,68 @@ def playlists():
             for x in p.get("items") or [] if x]
 
 
+def album_view(a):
+    return {"uri": a.get("uri"), "id": a.get("id"), "name": a.get("name"), "img": _img(a.get("images")),
+            "artists": ", ".join(x.get("name", "") for x in a.get("artists") or []),
+            "year": (a.get("release_date") or "")[:4], "total": a.get("total_tracks"), "type": a.get("album_type")}
+
+
+def artist_view(a):
+    return {"uri": a.get("uri"), "id": a.get("id"), "name": a.get("name"), "img": _img(a.get("images"))}
+
+
 def search(q):
+    """Canciones, artistas y álbumes (Spotify da como máximo 10 de cada uno desde feb. 2026)."""
     q = (q or "").strip()[:100]
     if not q:
-        return []
-    r = api("GET", "/search?type=track&limit=10&q=" + quote(q)) or {}  # Spotify admite como máximo 10 (feb. 2026)
-    return [track_view(t) for t in (r.get("tracks") or {}).get("items") or [] if t]
+        return {"tracks": [], "artists": [], "albums": []}
+    r = api("GET", "/search?type=track,artist,album&limit=10&q=" + quote(q)) or {}
+    items = lambda k: [x for x in (r.get(k) or {}).get("items") or [] if x]
+    return {"tracks": [track_view(t) for t in items("tracks")], "artists": [artist_view(a) for a in items("artists")],
+            "albums": [album_view(a) for a in items("albums")]}
+
+
+def _pages(path, pages):
+    """Junta varias páginas de una lista de Spotify (los límites por página bajaron en 2026)."""
+    out = []
+    for _ in range(pages):
+        r = api("GET", path) or {}
+        out += [x for x in r.get("items") or [] if x]
+        nxt = r.get("next")
+        if not nxt:
+            break
+        path = nxt.removeprefix("https://api.spotify.com/v1")
+    return out
+
+
+def artist(aid):
+    """El artista y sus álbumes y sencillos. (Sus canciones más escuchadas ya no están para estas apps: 403 desde 2026.)"""
+    if not ID.match(aid or ""):
+        raise ValueError("id")
+    return {"artist": artist_view(api("GET", f"/artists/{aid}") or {}),
+            "albums": [album_view(a) for a in _pages(f"/artists/{aid}/albums?include_groups=album,single&limit=10", 3)]}
+
+
+def album(aid):
+    if not ID.match(aid or ""):
+        raise ValueError("id")
+    a = api("GET", f"/albums/{aid}") or {}
+    img = _img(a.get("images"))
+    tracks = [x for x in (a.get("tracks") or {}).get("items") or [] if x]
+    return {"album": album_view(a), "tracks": [{**track_view(t), "img": img, "n": t.get("track_number")} for t in tracks]}
+
+
+def playlist(pid):
+    """Canciones de una lista (las editoriales de Spotify no están disponibles para estas apps)."""
+    if not ID.match(pid or ""):
+        raise ValueError("id")
+    try:
+        rows = _pages(f"/playlists/{pid}/items?limit=50", 4)  # hasta 200: /tracks se retiró en 2026, ahora es /items con "item"
+    except SpotifyError as e:
+        if e.kind == "api":  # 403/404: listas editoriales de Spotify, cerradas para apps en modo desarrollo
+            raise SpotifyError("hidden") from e
+        raise
+    return [track_view(x.get("item") or x.get("track")) for x in rows if (x.get("item") or x.get("track")) and not x.get("is_local")]
 
 
 def liked():
@@ -245,10 +303,15 @@ def like(on):
     return {"id": tid, "liked": bool(on)}
 
 
-def play(uri):
-    if not URI.match(uri or ""):
+def play(uri, context=None):
+    """Una canción suelta, un álbum/lista/artista, o una canción dentro de su álbum o lista (así Spotify tiene cola)."""
+    if not URI.match(uri or "") or (context and not (URI.match(context) and context.split(":")[1] in ("album", "playlist"))):
         raise ValueError("uri")
-    api("PUT", "/me/player/play", {"uris": [uri]} if uri.startswith("spotify:track:") else {"context_uri": uri})
+    if context and uri.startswith("spotify:track:"):
+        body = {"context_uri": context, "offset": {"uri": uri}}
+    else:
+        body = {"uris": [uri]} if uri.startswith("spotify:track:") else {"context_uri": uri}
+    api("PUT", "/me/player/play", body)
 
 
 def enqueue(uri):
