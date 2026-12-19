@@ -1747,6 +1747,7 @@ function bindInput() {
   on($('cover'), 'click', showCover);
   on($('about'), 'click', openAbout);
   on($('wsAbout'), 'click', openAbout);
+  on($('crAbout'), 'click', openAbout);
   on($('aboutClose'), 'click', () => $('aboutDlg').close());
   document.querySelectorAll('#cardStyles button').forEach((b) => on(b, 'click', () => {
     cardStyle = b.dataset.style; try { localStorage.setItem('mono-card', cardStyle); } catch {}
@@ -2010,11 +2011,11 @@ const spGet = (path) => fetch(path).then((r) => r.json()).catch(() => ({ ok: fal
 function setTab(tab) {
   lib.tab = tab; lib.view = null;
   document.querySelectorAll('.ptabs [role=tab]').forEach((b) => { const on = b.dataset.tab === tab; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
-  $('lyricsBody').hidden = tab !== 'lyrics'; $('libBody').hidden = tab === 'lyrics';
+  $('lyricsBody').hidden = tab !== 'lyrics'; $('libBody').hidden = tab === 'lyrics' || tab === 'credits'; $('creditsBody').hidden = tab !== 'credits';
   $('libBody').setAttribute('aria-labelledby', 'tab-' + tab);
   $('libQ').hidden = tab !== 'search';
   if (tab === 'search') $('libQ').focus();
-  if (tab !== 'lyrics') renderLib();
+  if (tab !== 'lyrics' && tab !== 'credits') renderLib();
 }
 const libBox = () => ($('spDlg').open ? $('spBody') : $('libList')); // el asistente sirve en el panel y en el diálogo de inicio
 const libMsg = (text) => libBox().replaceChildren(el('p', 'msg', text));

@@ -139,10 +139,10 @@
   .row .t b, .row .t span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .row .t b { font-weight: 600; font-size: 14px; } .row .t span { color: var(--muted); font-size: 12px; }
   .row .acts { display: flex; gap: 2px; }
-  .row .acts button, .lib .btn { height: 32px; min-width: 32px; padding: 0 10px; border-radius: 16px; border: 1px solid var(--line);
+  .row .acts button, .lib .btn, .credits-tab .btn { height: 32px; min-width: 32px; padding: 0 10px; border-radius: 16px; border: 1px solid var(--line);
     background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
-  .row .acts button:hover, .lib .btn:hover { border-color: var(--ink); }
-  .lib .btn.primary, .ws-form .btn { background: var(--ink); color: var(--on-ink); border-color: var(--ink); height: 40px; padding: 0 16px; }
+  .row .acts button:hover, .lib .btn:hover, .credits-tab .btn:hover { border-color: var(--ink); }
+  .lib .btn.primary, .credits-tab .btn.primary, .ws-form .btn { background: var(--ink); color: var(--on-ink); border-color: var(--ink); height: 40px; padding: 0 16px; }
   .lib .sec { margin: 12px 4px 4px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
   .lib .msg { color: var(--muted); margin: 8px 4px; }
   .lib ol.steps { padding-left: 20px; margin: 6px 0 12px; color: var(--muted); } .lib ol.steps li { margin-bottom: 6px; }
@@ -209,6 +209,16 @@
   .about-btn { width: 100%; justify-content: center; }
   /* la interfaz crece y se encoge con la pantalla (--ui lo calcula app.js); el móvil y el widget tienen su propio diseño */
   @media (min-width: 992px) { html:not(.widget) .mono :is(.brand, .status, .topbar, .lyrics, .meta, .controls, .hint) { zoom: var(--ui, 1); } }
+  .credits-tab { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 2px 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .credits-tab .cr-logo { width: 56px; height: 56px; margin-top: 6px; }
+  .credits-tab .cr-name { margin: 4px 0 0; font-size: 26px; font-weight: 800; letter-spacing: -.035em; }
+  .credits-tab .cr-by { margin: 0; font-size: 16px; }
+  .credits-tab .msg { margin: 0 0 6px; }
+  .credits-tab .sec { margin: 12px 0 2px; }
+  .cr-links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .cr-links a.btn { display: inline-flex; align-items: center; height: 36px; text-decoration: none; font-size: 14px; }
+  .cr-mail { font-size: 13px; color: var(--muted); user-select: all; } /* se puede seleccionar y copiar */
+  .credits-tab .cr-more { margin-top: 14px; }
   .about-links { display: flex; flex-wrap: wrap; gap: 4px 14px; }
   .about-links a { color: inherit; text-underline-offset: 3px; }
   .tut-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; list-style: none; margin: 0; padding: 0; counter-reset: paso; }
@@ -537,11 +547,32 @@
         <button role="tab" id="tab-queue" data-tab="queue" aria-selected="false" aria-controls="libBody" tabindex="-1">Cola</button>
         <button role="tab" id="tab-search" data-tab="search" aria-selected="false" aria-controls="libBody" tabindex="-1">Buscar</button>
         <button role="tab" id="tab-lists" data-tab="lists" aria-selected="false" aria-controls="libBody" tabindex="-1">Listas</button>
+        <button role="tab" id="tab-credits" data-tab="credits" aria-selected="false" aria-controls="creditsBody" tabindex="-1">Créditos</button>
       </div>
       <div class="lyrics-body" id="lyricsBody" role="tabpanel" aria-labelledby="tab-lyrics"></div>
       <div class="lib" id="libBody" role="tabpanel" hidden>
         <input type="search" id="libQ" placeholder="Busca canciones, artistas o álbumes" aria-label="Buscar en Spotify" autocomplete="off" hidden>
         <div id="libList" aria-live="polite"></div>
+      </div>
+      <div class="credits-tab" id="creditsBody" role="tabpanel" aria-labelledby="tab-credits" hidden>
+        <img class="cr-logo" src="logo.svg" alt="">
+        <p class="cr-name">SIDE B</p>
+        <p class="cr-by">Creado por <b>Matthew Garay</b></p>
+        <p class="msg">Diseño, código y 3D. Software libre con licencia MIT.</p>
+        <p class="sec">Contacto</p>
+        <div class="cr-links">
+          <a class="btn primary" href="https://github.com/Matthew-Garay" target="_blank" rel="noopener">GitHub · Matthew-Garay</a>
+          <a class="btn" href="mailto:1911.garay.perez@gmail.com?subject=SIDE%20B" target="_blank" rel="noopener">Escríbeme</a>
+          <span class="cr-mail">1911.garay.perez@gmail.com</span>
+        </div>
+        <p class="sec">El proyecto</p>
+        <div class="cr-links">
+          <a class="btn" href="https://matthew-garay.github.io/SIDE-B/" target="_blank" rel="noopener">Página web</a>
+          <a class="btn" href="https://github.com/Matthew-Garay/SIDE-B" target="_blank" rel="noopener">Código fuente</a>
+          <a class="btn" href="https://github.com/Matthew-Garay/SIDE-B/releases" target="_blank" rel="noopener">Novedades</a>
+          <a class="btn" href="https://github.com/Matthew-Garay/SIDE-B/issues/new/choose" target="_blank" rel="noopener">Reportar un problema</a>
+        </div>
+        <button type="button" class="btn cr-more" id="crAbout">Licencia, tus datos y avisos</button>
       </div>
     </aside>
 
@@ -659,7 +690,7 @@
     <button class="round" id="aboutClose" aria-label="Cerrar" title="Cerrar (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <div class="credits">
-    <p class="about-ver"><b>SIDE B</b> 1.4.1 · creado por <b>Matthew Garay</b> · licencia MIT</p>
+    <p class="about-ver"><b>SIDE B</b> 1.4.2 · creado por <b>Matthew Garay</b> · licencia MIT</p>
     <dl class="about-data">
       <dt>Creado por</dt><dd><b>Matthew Garay</b> · <a href="https://github.com/Matthew-Garay" target="_blank" rel="noopener">Perfil en GitHub</a></dd>
       <dt>Licencia</dt><dd>MIT: libre para usar, cambiar y compartir</dd>

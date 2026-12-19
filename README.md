@@ -268,7 +268,7 @@ Las funciones de la cuenta de Spotify (cola, búsqueda, listas y «me gusta») e
 
 ## Créditos
 
-Creado por **Matthew Garay** ([GitHub](https://github.com/Matthew-Garay)). En la app: pulsa el logo **SIDE B** de arriba a la izquierda, o **Ajustes › Acerca de SIDE B**.
+Creado por **Matthew Garay** ([GitHub](https://github.com/Matthew-Garay) · [1911.garay.perez@gmail.com](mailto:1911.garay.perez@gmail.com)). En la app: pestaña **Créditos** del panel lateral, el logo **SIDE B** de arriba a la izquierda o **Ajustes › Acerca de SIDE B**.
 
 Usa:
 - [three.js](https://threejs.org) para el 3D;

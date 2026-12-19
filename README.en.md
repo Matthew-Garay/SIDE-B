@@ -207,7 +207,7 @@ build.bat [version]               :: dist\SideB.exe and the installer
 
 ## Credits
 
-Made by **Matthew Garay** ([GitHub](https://github.com/Matthew-Garay)). In the app: click the **SIDE B** logo at the top left, or **Settings › About SIDE B**.
+Made by **Matthew Garay** ([GitHub](https://github.com/Matthew-Garay) · [1911.garay.perez@gmail.com](mailto:1911.garay.perez@gmail.com)). In the app: the **Credits** tab of the side panel, the **SIDE B** logo at the top left, or **Settings › About SIDE B**.
 
 Built with [three.js](https://threejs.org), [pywebview](https://pywebview.flowrl.com), [PyAudioWPatch](https://github.com/s0d3s/PyAudioWPatch), lyrics from [LRCLIB](https://lrclib.net) and covers from iTunes and Deezer. Font: [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) (OFL-1.1), bundled.
 

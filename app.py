@@ -44,6 +44,23 @@ if FROZEN:  # el .exe de ventana no tiene consola: sin esto los errores se pierd
         sys.stderr = sys.stdout = open(_log, "a", encoding="utf-8", buffering=1)
     except OSError:
         pass
+
+
+def log(msg):
+    print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {msg}", flush=True)
+
+
+# Para saber por qué se cerró: cada salida deja su motivo. Un «inicio» sin «fin» = algo lo mató desde fuera.
+import atexit  # noqa: E402
+import faulthandler  # noqa: E402
+try:
+    faulthandler.enable(sys.stderr)  # fallos nativos de Python (con la pila de cada hilo)
+except (RuntimeError, ValueError, AttributeError):
+    pass
+sys.excepthook = lambda t, e, tb: log("[error sin capturar]\n" + "".join(traceback.format_exception(t, e, tb)))
+threading.excepthook = lambda a: log(f"[error en el hilo {a.thread.name if a.thread else '?'}]\n"
+                                     + "".join(traceback.format_exception(a.exc_type, a.exc_value, a.exc_traceback)))
+atexit.register(lambda: log(f"[fin] el proceso termina (pid {os.getpid()})"))
 PYTHONW = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
 AUTOSTART = f'"{sys.executable}" --widget' if FROZEN else f'"{PYTHONW}" "{os.path.abspath(__file__)}" --widget'
 ACRYLIC = sys.getwindowsversion().build >= 22621  # el cristal acrílico detrás de una ventana llegó con Windows 11 22H2
@@ -402,6 +419,7 @@ class Api:
         self._sleep_main(False)
 
     def quit(self):
+        log("[fin] «Salir» desde la bandeja")
         for w in list(webview.windows):
             w.destroy()
 
@@ -545,6 +563,8 @@ if __name__ == "__main__":
                                       maximized=True)
 
     api._main.events.shown += lambda: api._hook_focus(api._main)
+    api._main.events.closed += lambda: log("[fin] se cerró la ventana principal")
+    log(f"[inicio] pid {os.getpid()} {sys.executable} {' '.join(sys.argv[1:])}")
 
     def boot():
         api.start_tray()
