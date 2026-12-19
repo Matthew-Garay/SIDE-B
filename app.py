@@ -34,6 +34,16 @@ CFG = os.path.join(os.environ.get("APPDATA", "."), "SideB", "widget.json")  # po
 LAYERS = ("top", "desktop")  # encima de todo / en el escritorio, detrás de las ventanas (como Rainmeter)
 CORNERS = ("tl", "tr", "bl", "br", "cc")  # arriba/abajo/centro + izquierda/derecha/centro
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+
+if FROZEN:  # el .exe de ventana no tiene consola: sin esto los errores se pierden
+    try:
+        os.makedirs(os.path.dirname(CFG), exist_ok=True)
+        _log = os.path.join(os.path.dirname(CFG), "error.log")
+        if os.path.exists(_log) and os.path.getsize(_log) > 512_000:
+            os.replace(_log, _log + ".old")  # el anterior se guarda una vez; no crece sin límite
+        sys.stderr = sys.stdout = open(_log, "a", encoding="utf-8", buffering=1)
+    except OSError:
+        pass
 PYTHONW = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
 AUTOSTART = f'"{sys.executable}" --widget' if FROZEN else f'"{PYTHONW}" "{os.path.abspath(__file__)}" --widget'
 ACRYLIC = sys.getwindowsversion().build >= 22621  # el cristal acrílico detrás de una ventana llegó con Windows 11 22H2
@@ -194,6 +204,25 @@ class Api:
         if self._fs.get(id(win), False) != on:
             win.toggle_fullscreen()
             self._fs[id(win)] = on
+            self._focus_page(win)  # cambiar el borde de la ventana le quita el foco a la página: Esc no llegaría
+
+    @staticmethod
+    def _focus_page(win):
+        """El teclado a la página. pywebview solo enfoca WebView2 la primera vez que se muestra la ventana; después de
+        ocultarla, mostrarla o pasar a pantalla completa el foco se queda en el marco y no llega ningún atajo (Esc, F, K…)."""
+        try:
+            from System import Action
+            form = win.native
+            form.BeginInvoke(Action(lambda: form.browser.webview.Focus()))
+        except Exception:
+            traceback.print_exc()
+
+    def _hook_focus(self, win):
+        """Cada vez que la ventana se activa (Alt+Tab, clic, bandeja) el foco vuelve a la página."""
+        try:
+            win.native.Activated += lambda *_: self._focus_page(win)
+        except Exception:
+            traceback.print_exc()
 
     def fullscreen(self):
         self._set_fullscreen(self._main, not self._fs.get(id(self._main), False))
@@ -240,6 +269,7 @@ class Api:
         self._widget.events.closed += self._widget_closed
         self._widget.events.moved += self._widget_moved
         self._widget.events.shown += self._widget_shown
+        self._widget.events.shown += lambda: self._hook_focus(self._widget)
         self._main.hide()
         self._sleep_main(True)
 
@@ -387,10 +417,14 @@ class Api:
             asyncio.run_coroutine_threadsafe(server.control(action, None), loop)
 
     def show(self):
-        if self._widget is None:
+        """Ctrl+Alt+B y la bandeja: con el widget abierto pasa a la ventana completa (antes no hacía nada)."""
+        if self._widget is not None:
+            self.open_full()
+        else:
             self._main.show()
-            self._main.restore()
             self._sleep_main(False)
+        self._main.restore()
+        self._focus_page(self._main)
 
     # ---------- tarjeta para compartir ----------
     def save_card(self, data_url, name):
@@ -509,6 +543,8 @@ if __name__ == "__main__":
     api._main = webview.create_window("SIDE B", URL, js_api=api, width=1280, height=820,
                                       min_size=(380, 560), background_color="#FFFFFF", hidden=as_widget or as_tray,
                                       maximized=True)
+
+    api._main.events.shown += lambda: api._hook_focus(api._main)
 
     def boot():
         api.start_tray()

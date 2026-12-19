@@ -488,6 +488,7 @@ let format = 'cd';
 try { const f = localStorage.getItem('mono-format'); if (FORMATS.includes(f)) format = f; else if (f === 'vinyl') format = 'turntable'; } catch {}
 function applyFormat() {
   discs.forEach((d) => { for (const k in d.forms) d.forms[k].visible = k === format; d.sheen.visible = format === 'vinyl'; });
+  ensureTapes();
   document.querySelectorAll('[data-format]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.format === format)));
   wake();
 }
@@ -934,6 +935,18 @@ function tapeTexture(slot, coverTex) {
   return t;
 }
 
+let tapeJob = 0;
+async function ensureTapes() { // las etiquetas del cassette leen la portada de la GPU (≈45 ms cada una): solo si se ve el cassette, y de una en una
+  if (format !== 'cassette') return;
+  const job = ++tapeJob, order = discs.map((_, i) => i).sort((a, b) => Math.abs(a - sel) - Math.abs(b - sel)); // primero las de delante
+  for (const i of order) {
+    const d = discs[i];
+    if (!d.tapeSrc || d.tapeFor === d.tapeSrc) continue;
+    d.artMats[2].map = tapeTexture(slots[i], d.tapeSrc); d.tapeFor = d.tapeSrc; wake();
+    await new Promise(requestAnimationFrame); // un fotograma entre etiqueta y etiqueta: sin tirones
+    if (job !== tapeJob || format !== 'cassette') return;
+  }
+}
 function assignTextures() {
   slots.forEach((slot, i) => { const [a, b, c] = backTextures(slot); discs[i].backMats[0].map = a; discs[i].backMats[1].map = b; discs[i].backMats[2].map = c; });
   const ids = new Set(slots.map((s) => s.id));
@@ -944,7 +957,7 @@ function assignTextures() {
     const key = slot.img || 'ph:' + slot.id;
     printTexture(slot).then((t) => {
       const now = slots[i].img || 'ph:' + slots[i].id;
-      if (now === key) { const [f, l, tl] = discs[i].artMats; f.map = l.map = t; tl.map = tapeTexture(slots[i], t); wake(); }
+      if (now === key) { const [f, l] = discs[i].artMats; f.map = l.map = t; discs[i].tapeSrc = t; ensureTapes(); wake(); }
     }).catch((e) => console.warn('No se pudo cargar la portada', slot.img, e));
   });
   for (const [key, p] of texCache) if (!used.has(key)) { p.then((t) => t.dispose()).catch(() => {}); texCache.delete(key); }
@@ -1244,8 +1257,8 @@ function drawInk(dt) {
 function resize() {
   W = stage.clientWidth; H = stage.clientHeight; DPR = Math.min(devicePixelRatio || 1, dprCap);
   isMobile = innerWidth <= 991;
-  // escala de la interfaz: 1 en 1440×860; más grande en monitores 2K/4K, más pequeña en portátiles (sin bajar de 0,8)
-  document.documentElement.style.setProperty('--ui', isWidget ? 1 : clamp(Math.min(innerWidth / 1440, innerHeight / 860), 0.8, 1.7).toFixed(3));
+  // escala de la interfaz: 1 en 1440×860; más grande en monitores 2K/4K, más pequeña en portátiles y ventanas estrechas (sin bajar de 0,72)
+  document.documentElement.style.setProperty('--ui', isWidget ? 1 : clamp(Math.min(innerWidth / 1440, innerHeight / 860), 0.72, 1.7).toFixed(3));
   renderer.setPixelRatio(DPR);
   renderer.setSize(W, H, false);
   ink.width = W * DPR; ink.height = H * DPR;
@@ -2042,7 +2055,7 @@ async function renderLib() {
   if (tab === 'queue') {
     if (r.data.current) out.push(el('p', 'sec', 'Sonando'), trackRow(r.data.current, []));
     out.push(el('p', 'sec', 'A continuación'));
-    out.push(...(r.data.queue.length ? r.data.queue.map((x) => trackRow(x, [playAct(x)])) : [el('p', 'msg', 'La cola está vacía. Añade canciones desde «Buscar».')]));
+    out.push(...(r.data.queue.length ? r.data.queue.map((x) => trackRow(x, [playAct(x)])) : [el('p', 'msg', r.data.current ? 'Spotify no tiene nada en cola: estás escuchando una canción suelta, no una lista ni un álbum. Pon una lista desde «Listas» o añade canciones desde «Buscar».' : 'La cola está vacía. Añade canciones desde «Buscar».')]));
   } else if (tab === 'lists') {
     out.push(...(r.data.length ? r.data.map((x) => trackRow({ ...x, sub: `${x.count ?? '?'} canciones · ${x.owner || ''}` }, [playAct(x)])) : [el('p', 'msg', 'No tienes listas.')]));
   } else {
