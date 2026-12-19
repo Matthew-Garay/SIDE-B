@@ -53,10 +53,10 @@ SIDE B no habla con cada app: lee los controles multimedia de Windows (SMTC), as
 ## Publicar una versión
 
 1. Sube la versión en `web/index.html` (Acerca de), en `#define AppVersion` de `installer/SideB.iss` y, si cambia algo para el usuario, en el `README.md`.
-2. Haz commit y crea la etiqueta: `git tag v1.4.0` y `git push origin v1.4.0`.
+2. Haz commit y crea la etiqueta: `git tag v1.4.1` y `git push origin v1.4.1`.
 3. `.github/workflows/release.yml` pasa las pruebas, comprueba que la etiqueta coincide con la versión de Acerca de, compila `SideB.exe` con PyInstaller y `SideB-Setup-<versión>.exe` con Inno Setup, calcula los SHA-256 y crea el Release con los tres archivos.
 
-En local, `build.bat 1.4.0` hace lo mismo que el CI (sin el Release).
+En local, `build.bat 1.4.1` hace lo mismo que el CI (sin el Release).
 
 ## Firma de código y SmartScreen
 

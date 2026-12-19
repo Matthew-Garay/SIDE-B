@@ -5,7 +5,10 @@ rem Usa .venv si existe; si no (CI), pyinstaller del PATH. Busca ISCC en el PATH
 cd /d "%~dp0"
 set "PYI=pyinstaller"
 if exist .venv\Scripts\pyinstaller.exe set "PYI=.venv\Scripts\pyinstaller"
-%PYI% --noconfirm --clean --onefile --windowed --name SideB --icon sideb.ico ^
+set "PY=python"
+if exist .venv\Scripts\python.exe set "PY=.venv\Scripts\python"
+%PY% tools\version_file.py %1 || exit /b 1
+%PYI% --noconfirm --clean --onefile --windowed --name SideB --icon sideb.ico --version-file build\version.txt ^
   --add-data "web;web" --add-data "sideb.ico;." ^
   --hidden-import winsdk.windows.media.control --hidden-import winsdk.windows.media ^
   --hidden-import winsdk.windows.storage.streams --hidden-import winsdk.windows.foundation ^

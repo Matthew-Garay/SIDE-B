@@ -1,8 +1,8 @@
-; Instalador de SIDE B (Inno Setup 6). Compilar: ISCC installer\SideB.iss  →  dist\SideB-Setup-<versión>.exe
+﻿; Instalador de SIDE B (Inno Setup 6). Compilar: ISCC installer\SideB.iss  →  dist\SideB-Setup-<versión>.exe
 ; Se instala solo para el usuario actual (sin permisos de administrador), en %LOCALAPPDATA%\Programs\SIDE B.
 ; la versión: el CI la pasa con /DAppVersion=<etiqueta>
 #ifndef AppVersion
-  #define AppVersion "1.4.0"
+  #define AppVersion "1.4.1"
 #endif
 
 [Setup]
@@ -12,6 +12,13 @@ AppVersion={#AppVersion}
 AppVerName=SIDE B {#AppVersion}
 AppPublisher=Matthew Garay
 AppCopyright=© 2026 Matthew Garay
+AppPublisherURL=https://github.com/Matthew-Garay
+AppSupportURL=https://github.com/Matthew-Garay/SIDE-B/issues
+AppUpdatesURL=https://github.com/Matthew-Garay/SIDE-B/releases
+AppComments=Creado por Matthew Garay. Software libre (MIT).
+VersionInfoDescription=Instalador de SIDE B, creado por Matthew Garay
+; la licencia MIT con el copyright de Matthew Garay, como página del asistente
+LicenseFile=..\LICENSE
 DefaultDirName={autopf}\SIDE B
 DefaultGroupName=SIDE B
 DisableProgramGroupPage=yes
@@ -40,6 +47,21 @@ Name: "pt"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 Name: "it"; MessagesFile: "compiler:Languages\Italian.isl"
+
+; créditos visibles al instalar: bienvenida y final, en los seis idiomas
+[Messages]
+es.WelcomeLabel2=Esto instalará [name/ver] en tu equipo.%n%nCreado por Matthew Garay. Software libre con licencia MIT.%nhttps://github.com/Matthew-Garay/SIDE-B
+en.WelcomeLabel2=This will install [name/ver] on your computer.%n%nMade by Matthew Garay. Free software under the MIT license.%nhttps://github.com/Matthew-Garay/SIDE-B
+pt.WelcomeLabel2=Isto vai instalar [name/ver] no seu computador.%n%nCriado por Matthew Garay. Software livre com licença MIT.%nhttps://github.com/Matthew-Garay/SIDE-B
+fr.WelcomeLabel2=Ceci va installer [name/ver] sur votre ordinateur.%n%nCréé par Matthew Garay. Logiciel libre sous licence MIT.%nhttps://github.com/Matthew-Garay/SIDE-B
+de.WelcomeLabel2=Hiermit wird [name/ver] auf deinem Computer installiert.%n%nErstellt von Matthew Garay. Freie Software unter der MIT-Lizenz.%nhttps://github.com/Matthew-Garay/SIDE-B
+it.WelcomeLabel2=Verrà installato [name/ver] sul tuo computer.%n%nCreato da Matthew Garay. Software libero con licenza MIT.%nhttps://github.com/Matthew-Garay/SIDE-B
+es.FinishedLabel=[name] ya está instalado. Ábrelo desde el menú Inicio.%n%nSIDE B, creado por Matthew Garay. Gracias por usarlo.
+en.FinishedLabel=[name] is installed. Open it from the Start menu.%n%nSIDE B, made by Matthew Garay. Thanks for using it.
+pt.FinishedLabel=[name] está instalado. Abra-o pelo menu Iniciar.%n%nSIDE B, criado por Matthew Garay. Obrigado por usar.
+fr.FinishedLabel=[name] est installé. Ouvrez-le depuis le menu Démarrer.%n%nSIDE B, créé par Matthew Garay. Merci de l’utiliser.
+de.FinishedLabel=[name] ist installiert. Öffne es über das Startmenü.%n%nSIDE B, erstellt von Matthew Garay. Danke fürs Benutzen.
+it.FinishedLabel=[name] è installato. Aprilo dal menu Start.%n%nSIDE B, creato da Matthew Garay. Grazie per usarlo.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
