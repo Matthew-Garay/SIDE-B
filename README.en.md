@@ -27,6 +27,8 @@ The screenshots show the app in Spanish. SIDE B also speaks English, Portuguese,
 2. Open it and follow the wizard. It installs for your user only, without admin rights, and adds a Start menu shortcut (and a desktop one, if you tick it).
 3. Play some music and open SIDE B.
 
+The window's **X** hides it in the tray (by the clock); to quit SIDE B for good: right-click its icon › **Quit** (Salir).
+
 To remove it: **Settings › Apps › SIDE B › Uninstall**. Your history stays in `%APPDATA%\SideB` in case you reinstall; delete that folder if you don't want it.
 
 > **"Windows protected your PC":** the installer isn't signed yet, so SmartScreen warns the first time. Click **More info → Run anyway**. To check the file, compare its SHA-256 (`Get-FileHash SideB-Setup-<version>.exe`) with the one in `SHA256SUMS.txt` in the same release.

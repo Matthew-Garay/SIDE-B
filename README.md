@@ -25,6 +25,8 @@ Software libre con licencia [MIT](LICENSE) · [Descargar](https://github.com/Mat
 2. Ábrelo y sigue el asistente. Se instala solo para tu usuario, sin permisos de administrador, y crea un acceso en el menú Inicio (y en el escritorio, si lo marcas).
 3. Pon música y abre SIDE B.
 
+La **X** de la ventana la esconde en la bandeja (junto al reloj); para cerrar SIDE B del todo: clic derecho en su icono › **Salir**.
+
 Para quitarlo: **Configuración › Aplicaciones › SIDE B › Desinstalar**. Tu historial se queda en `%APPDATA%\SideB` por si lo vuelves a instalar; bórralo si no lo quieres.
 
 > **«Windows protegió tu PC»:** el instalador todavía no está firmado, así que SmartScreen avisa la primera vez. Pulsa **Más información → Ejecutar de todas formas**. Si quieres comprobar el archivo, compara su SHA-256 (`Get-FileHash SideB-Setup-<versión>.exe`) con el de `SHA256SUMS.txt` en la misma release.

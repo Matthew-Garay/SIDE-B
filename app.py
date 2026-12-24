@@ -214,6 +214,8 @@ class Api:
         if not isinstance(self._cfg.get("pos"), dict):
             self._cfg["pos"] = {}
         self._hidden = False  # escondido mientras hay algo a pantalla completa
+        self._quitting = False  # solo «Salir» de la bandeja cierra de verdad
+        self._told_tray = False
         self._hwnd = 0
         threading.Thread(target=self._keep_on_desktop, daemon=True).start()
 
@@ -418,7 +420,29 @@ class Api:
         self._main.show()
         self._sleep_main(False)
 
+    def _main_closing(self):
+        """La X esconde la ventana en la bandeja y solo «Salir» cierra SIDE B. Antes la X destruía la ventana: con el
+        widget abierto la app seguía viva y, al cerrar después el widget, quedaba invisible (parecía que se cerraba sola)."""
+        if self._quitting or getattr(self, "_tray", None) is None:
+            return True  # sin icono en la bandeja no habría forma de volver: entonces sí se cierra
+        log("[ventana] X: escondida en la bandeja")
+
+        def hide():  # fuera del hilo de la ventana: evaluate_js esperando aquí la bloquearía
+            self._main.hide()
+            self._sleep_main(True)
+            if not self._told_tray:
+                self._told_tray = True
+                try:
+                    from System.Windows.Forms import ToolTipIcon
+                    self._tray.ShowBalloonTip(5000, "SIDE B sigue abierto",
+                                              "Está en la bandeja, junto al reloj. Para cerrarlo: clic derecho › Salir.", ToolTipIcon.Info)
+                except Exception:
+                    traceback.print_exc()
+        threading.Thread(target=self._safe, args=(hide,), daemon=True).start()
+        return False
+
     def quit(self):
+        self._quitting = True
         log("[fin] «Salir» desde la bandeja")
         for w in list(webview.windows):
             w.destroy()
@@ -563,6 +587,7 @@ if __name__ == "__main__":
                                       maximized=True)
 
     api._main.events.shown += lambda: api._hook_focus(api._main)
+    api._main.events.closing += api._main_closing
     api._main.events.closed += lambda: log("[fin] se cerró la ventana principal")
     log(f"[inicio] pid {os.getpid()} {sys.executable} {' '.join(sys.argv[1:])}")
 
