@@ -35,7 +35,7 @@ const keys = [...fs.readFileSync(new URL('../web/i18n.js', import.meta.url), 'ut
 assert.deepEqual(keys.filter((k, i) => keys.indexOf(k) !== i), [], 'claves repetidas en i18n.js');
 assert.equal(T('La cola, la búsqueda y las listas usan una cuenta de Spotify. Con Apple Music ya tienes letra, controles, formatos y tarjetas.'),
   'Queue, search and playlists use a Spotify account. With Apple Music you already get lyrics, controls, formats and cards.');
-assert.equal(T('1.3.0 · creado por'), '1.3.0 · made by'); // la versión cambia sin tocar las traducciones
+assert.equal(T('1.3.0 · hecho por'), '1.3.0 · made by'); // la versión cambia sin tocar las traducciones
 // Esquemas del tutorial: solo números y lo que se lee en la web de Spotify (en inglés); las frases van traducidas en el HTML.
 for (const f of fs.readdirSync(new URL('../web/tut/', import.meta.url)).filter((x) => x.endsWith('.svg'))) {
   const svg = fs.readFileSync(new URL('../web/tut/' + f, import.meta.url), 'utf8');

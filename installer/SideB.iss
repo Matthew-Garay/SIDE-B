@@ -2,7 +2,7 @@
 ; Se instala solo para el usuario actual (sin permisos de administrador), en %LOCALAPPDATA%\Programs\SIDE B.
 ; la versión: el CI la pasa con /DAppVersion=<etiqueta>
 #ifndef AppVersion
-  #define AppVersion "1.4.2"
+  #define AppVersion "1.4.3"
 #endif
 
 [Setup]

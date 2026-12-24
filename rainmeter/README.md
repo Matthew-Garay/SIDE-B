@@ -4,10 +4,11 @@ Una skin de [Rainmeter](https://www.rainmeter.net) con lo que suena en SIDE B: p
 
 ## Instalar
 
-1. Instala Rainmeter 4.4 o superior.
-2. Copia la carpeta `SideB` a `Documentos\Rainmeter\Skins\`.
-3. En Rainmeter: **Actualizar todo** y luego **Skins › SideB › SideB.ini › Cargar**.
-4. Abre SIDE B (la ventana o el widget). Sin SIDE B abierto la skin dice «Abre SIDE B».
+1. Instala [Rainmeter](https://www.rainmeter.net) 4.4 o superior.
+2. Descarga **`SideB-Rainmeter-<versión>.rmskin`** de [la última versión de SIDE B](https://github.com/Matthew-Garay/SIDE-B/releases/latest) y ábrelo con doble clic: el instalador de Rainmeter la instala y la carga.
+3. Abre SIDE B (la ventana o el widget). Sin SIDE B abierto la skin dice «Abre SIDE B».
+
+A mano: copia la carpeta `SideB` a `Documentos\Rainmeter\Skins\` y en Rainmeter usa **Actualizar todo** y **Skins › SideB › SideB.ini › Cargar**.
 
 Arrástrala a donde quieras. Clic derecho › **Editar skin** para cambiar el color de acento (`Accent`) o el fondo (`Back`).
 

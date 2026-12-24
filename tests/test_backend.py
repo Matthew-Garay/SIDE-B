@@ -292,6 +292,23 @@ class SpotifyVistas(unittest.TestCase):
             self.sp.play(T, "spotify:artist:" + "c" * 22)
 
 
+class PaqueteRainmeter(unittest.TestCase):
+    """El .rmskin que se publica con cada versión: ZIP + pie de 16 bytes que exige el instalador de Rainmeter."""
+
+    def test_rmskin_valido(self):
+        import io, struct, zipfile
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+        import rmskin
+        data = rmskin.build("9.9.9")
+        self.assertEqual(data[-8:], b"\x00RMSKIN\x00")
+        self.assertEqual(struct.unpack("<Q", data[-16:-8])[0], len(data) - 16)  # tamaño del ZIP sin el pie
+        z = zipfile.ZipFile(io.BytesIO(data[:-16]))
+        ini = z.read("RMSKIN.ini").decode()
+        self.assertIn("Load=SideB\\SideB.ini", ini)
+        self.assertIn("Version=9.9.9", ini)
+        self.assertIn("Skins/SideB/SideB.ini", z.namelist())
+
+
 class AhoraSuena(unittest.TestCase):
     """/now: la canción actual en una sola respuesta, para widgets de Rainmeter y similares."""
     T = {"id": "a", "title": "Canción", "artist": "X", "album": "Y", "app": "Spotify", "playing": True,

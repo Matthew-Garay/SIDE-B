@@ -94,7 +94,7 @@ It sits on your wallpaper, behind your windows, and Win+D doesn't hide it.
 
 ### Rainmeter skin
 
-[`rainmeter/`](rainmeter/) has a Rainmeter skin with the cover, title, lyrics, spectrum and controls of what's playing in SIDE B. Copy `rainmeter/SideB` to `Documents\Rainmeter\Skins` and load it. It reads `http://127.0.0.1:8765/now`, which you can also use for your own widgets.
+A Rainmeter skin with the cover, title, lyrics, spectrum and controls of what's playing in SIDE B. Download **`SideB-Rainmeter-<version>.rmskin`** from [the latest release](https://github.com/Matthew-Garay/SIDE-B/releases/latest) and double-click it (details in [`rainmeter/`](rainmeter/)). It reads `http://127.0.0.1:8765/now`, which you can also use for your own widgets.
 
 ### Share cards
 

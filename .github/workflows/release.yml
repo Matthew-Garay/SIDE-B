@@ -31,15 +31,17 @@ jobs:
       - name: Compilar
         run: .\build.bat %VERSION%
         shell: cmd
+      - name: Paquete de Rainmeter (.rmskin)
+        run: python tools/rmskin.py ${{ env.VERSION }}
       - name: SHA-256
         shell: pwsh
         run: |
-          Get-ChildItem dist/*.exe | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } | Set-Content dist/SHA256SUMS.txt
+          Get-ChildItem dist/*.exe, dist/*.rmskin | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } | Set-Content dist/SHA256SUMS.txt
           Get-Content dist/SHA256SUMS.txt
       - name: Crear el Release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ github.ref_name }}" dist/SideB.exe "dist/SideB-Setup-$env:VERSION.exe" dist/SHA256SUMS.txt `
+          gh release create "${{ github.ref_name }}" dist/SideB.exe "dist/SideB-Setup-$env:VERSION.exe" "dist/SideB-Rainmeter-$env:VERSION.rmskin" dist/SHA256SUMS.txt `
             --title "SIDE B $env:VERSION" --generate-notes
