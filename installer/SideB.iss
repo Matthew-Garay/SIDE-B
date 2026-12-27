@@ -2,7 +2,7 @@
 ; Se instala solo para el usuario actual (sin permisos de administrador), en %LOCALAPPDATA%\Programs\SIDE B.
 ; la versión: el CI la pasa con /DAppVersion=<etiqueta>
 #ifndef AppVersion
-  #define AppVersion "1.4.4"
+  #define AppVersion "1.4.5"
 #endif
 
 [Setup]
@@ -96,10 +96,17 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "LadoB"; Flags: uninsdeletevalue
 
 [Code]
-// Lado B abierto bloquearía el borrado de su carpeta: se cierra antes de instalar
+// Antes de copiar: Lado B abierto bloquearía el borrado de su carpeta, y SIDE B abierto, la sustitución de SideB.exe.
+// A SIDE B primero se le pide cerrar (WM_CLOSE: guarda y sale limpio); a los 8 s (Python tarda ~4 s en salir del todo) se fuerza lo que quede, que es el
+// lanzador de PyInstaller del .exe de un solo archivo: no responde a Restart Manager y daba el error 5 al actualizar.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var Code: Integer;
 begin
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM LadoB.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  if Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM SideB.exe', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) then
+  begin
+    Sleep(8000);
+    Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM SideB.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  end;
   Result := '';
 end;

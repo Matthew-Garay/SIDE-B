@@ -467,7 +467,7 @@ def spotify_volume(set_to=None):
     return max(found) if found else None
 
 
-ACTIONS = {"toggle", "next", "prev", "seek", "shuffle", "repeat", "volume", "source"}
+ACTIONS = {"toggle", "next", "prev", "seek", "shuffle", "repeat", "volume", "source", "show"}
 SP_ACTIONS = {"sp_client", "sp_login", "sp_logout", "sp_play", "sp_queue", "sp_like"}  # API web de Spotify (opcional)
 LOCAL_HOSTS = (f"{HOST}:{PORT}", f"localhost:{PORT}")
 
@@ -666,6 +666,11 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_error(400, str(e))
         if action in SP_ACTIONS:
             return self.json(self.sp(lambda: self.sp_action(action, value)))
+        if action == "show":  # otra copia de SIDE B que se abre pide a esta que muestre su ventana
+            fn = media.get("show")
+            if fn:
+                threading.Thread(target=fn, daemon=True).start()
+            return self.json({"ok": bool(fn)})
         if action == "source":  # la app de música preferida: la elige el bucle de sesiones en su próxima vuelta
             media["prefer"] = value
             return self.json({"ok": True})

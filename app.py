@@ -14,6 +14,7 @@ import subprocess
 import winreg
 import ctypes
 import json
+from urllib.request import Request, urlopen
 import os
 import shutil
 import sys
@@ -106,6 +107,30 @@ def migrate_from_lado_b(appdata=None, pictures=None):
     data = _move_dir(os.path.join(appdata, "LadoB"), os.path.join(appdata, "SideB"))
     cards = _move_dir(os.path.join(pictures, "Lado B"), os.path.join(pictures, "SIDE B"))
     return data, cards
+
+
+INSTANCE_MUTEX = "Local\\SideB-una-sola-instancia"
+
+
+def claim_instance(name=INSTANCE_MUTEX):
+    """(True, h) si esta es la primera instancia. Windows suelta el mutex al morir el proceso: guardar h mientras viva."""
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateMutexW.restype = ctypes.c_void_p
+    h = k32.CreateMutexW(None, False, name)
+    return ctypes.get_last_error() != 183, h  # 183 = ERROR_ALREADY_EXISTS
+
+
+def show_running_instance(tries=6):
+    """Pide a la instancia abierta que muestre su ventana. False si no responde (colgada o aún arrancando)."""
+    req = Request(URL + "control", data=json.dumps({"action": "show"}).encode(), method="POST",
+                  headers={"X-Mono": "1", "Content-Type": "application/json"})
+    for _ in range(tries):
+        try:
+            with urlopen(req, timeout=2) as r:
+                return bool(json.load(r).get("ok"))
+        except (OSError, ValueError):
+            time.sleep(0.5)  # puede estar arrancando: su servidor tarda un momento
+    return False
 
 
 def migrate_shared_storage(appdata=None):
@@ -215,6 +240,7 @@ class Api:
             self._cfg["pos"] = {}
         self._hidden = False  # escondido mientras hay algo a pantalla completa
         self._quitting = False  # solo «Salir» de la bandeja cierra de verdad
+        self._user_close = 0.0  # cuándo se pulsó la X o Alt+F4 (WM_SYSCOMMAND/SC_CLOSE)
         self._told_tray = False
         self._hwnd = 0
         threading.Thread(target=self._keep_on_desktop, daemon=True).start()
@@ -240,6 +266,31 @@ class Api:
         """Cada vez que la ventana se activa (Alt+Tab, clic, bandeja) el foco vuelve a la página."""
         try:
             win.native.Activated += lambda *_: self._focus_page(win)
+        except Exception:
+            traceback.print_exc()
+
+    def _watch_user_close(self, win):
+        """La X y Alt+F4 llegan como WM_SYSCOMMAND/SC_CLOSE justo antes del cierre; el apagado de Windows, el instalador
+        (Restart Manager) o un WM_CLOSE de otro programa no. Se anota aquí para que _main_closing solo esconda lo primero."""
+        from ctypes import WINFUNCTYPE, c_size_t, c_ssize_t, wintypes
+        from System import Action
+        proc_t = WINFUNCTYPE(c_ssize_t, wintypes.HWND, wintypes.UINT, c_size_t, c_ssize_t, c_size_t, c_size_t)
+        comctl = ctypes.windll.comctl32
+        comctl.SetWindowSubclass.argtypes = (wintypes.HWND, proc_t, c_size_t, c_size_t)
+        comctl.DefSubclassProc.argtypes = (wintypes.HWND, wintypes.UINT, c_size_t, c_ssize_t)
+        comctl.DefSubclassProc.restype = c_ssize_t
+
+        def proc(hwnd, msg, wp, lp, _id, _ref):
+            if msg == 0x0112 and (wp & 0xFFF0) == 0xF060:  # WM_SYSCOMMAND + SC_CLOSE
+                self._user_close = time.monotonic()
+            return comctl.DefSubclassProc(hwnd, msg, wp, lp)
+
+        self._close_proc = proc_t(proc)  # referencia viva: si el recolector lo libera, la ventana se cae
+        form = win.native
+        attach = lambda *_: comctl.SetWindowSubclass(form.Handle.ToInt64(), self._close_proc, 1, 0)
+        try:
+            form.Invoke(Action(attach))  # SetWindowSubclass exige el hilo dueño de la ventana
+            form.HandleCreated += attach  # si WinForms recrea la ventana, se vuelve a enganchar
         except Exception:
             traceback.print_exc()
 
@@ -423,8 +474,11 @@ class Api:
     def _main_closing(self):
         """La X esconde la ventana en la bandeja y solo «Salir» cierra SIDE B. Antes la X destruía la ventana: con el
         widget abierto la app seguía viva y, al cerrar después el widget, quedaba invisible (parecía que se cerraba sola)."""
-        if self._quitting or getattr(self, "_tray", None) is None:
-            return True  # sin icono en la bandeja no habría forma de volver: entonces sí se cierra
+        user_x, self._user_close = time.monotonic() - self._user_close < 2, 0.0  # la X o Alt+F4 de hace un momento
+        if not user_x and not self._quitting:
+            log("[fin] cierre pedido por Windows, el instalador u otro programa: se deja cerrar")
+        if self._quitting or not user_x or getattr(self, "_tray", None) is None:
+            return True  # apagado, actualización o sin bandeja (no habría forma de volver): cerrar sin bloquear
         log("[ventana] X: escondida en la bandeja")
 
         def hide():  # fuera del hilo de la ventana: evaluate_js esperando aquí la bloquearía
@@ -573,6 +627,10 @@ def start_backend():
 
 
 if __name__ == "__main__":
+    first, _instance = claim_instance()
+    if not first and show_running_instance():  # ya hay un SIDE B: se muestra ese y esta copia sale
+        log("[inicio] ya había un SIDE B abierto: se muestra ese y esta copia sale")
+        sys.exit(0)
     try:  # antes de leer o escribir nada: los datos de Lado B pasan a SIDE B
         migrate_from_lado_b()
         migrate_shared_storage()
@@ -587,6 +645,8 @@ if __name__ == "__main__":
                                       maximized=True)
 
     api._main.events.shown += lambda: api._hook_focus(api._main)
+    api._main.events.shown += lambda: api._watch_user_close(api._main)
+    server.media["show"] = api.show  # para que otra copia que se abra le pida mostrarse
     api._main.events.closing += api._main_closing
     api._main.events.closed += lambda: log("[fin] se cerró la ventana principal")
     log(f"[inicio] pid {os.getpid()} {sys.executable} {' '.join(sys.argv[1:])}")

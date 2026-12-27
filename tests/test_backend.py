@@ -3,6 +3,7 @@
     .venv\\Scripts\\python -m unittest discover -s tests -v
 """
 import http.client
+import ctypes
 import json
 import os
 import sys
@@ -43,6 +44,19 @@ class Ayudante(unittest.TestCase):
 
     def test_autocomprobacion(self):
         server.self_check()  # letras, portadas HD, FFT, estadísticas y Spotify
+
+    def test_otra_copia_pide_mostrar_la_ventana(self):
+        called = threading.Event()
+        server.media["show"] = called.set
+        try:
+            st, body = self.req("POST", "/control", json.dumps({"action": "show"}),
+                                **{"X-Mono": "1", "Content-Type": "application/json"})
+            self.assertEqual((st, json.loads(body)["ok"]), (200, True))
+            self.assertTrue(called.wait(2))
+            self.assertEqual(self.control({"action": "show"}, Host="evil.example:8765"), 403)  # otras webs no
+        finally:
+            server.media.pop("show", None)
+        self.assertFalse(json.loads(self.req("POST", "/control", json.dumps({"action": "show"}), **{"X-Mono": "1"})[1])["ok"])
 
     def test_ahora_suena_para_widgets(self):
         st, body = self.req("GET", "/now")
@@ -329,6 +343,17 @@ class AhoraSuena(unittest.TestCase):
     def test_sin_cancion(self):
         n = server.now_playing({"id": None}, None)
         self.assertEqual((n["title"], n["playing"], n["art_url"], n["line"], n["total"]), ("", False, "", "", "0:00"))
+
+
+class UnaSolaInstancia(unittest.TestCase):
+    def test_la_segunda_copia_lo_detecta(self):
+        import app
+        name = f"Local\\SideB-prueba-{os.getpid()}"
+        first, h1 = app.claim_instance(name)
+        second, h2 = app.claim_instance(name)
+        self.assertEqual((first, second), (True, False))
+        for h in (h1, h2):
+            ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(h))
 
 
 class Migracion(unittest.TestCase):
