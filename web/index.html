@@ -140,6 +140,27 @@
     background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
   .row .acts button:hover, .lib .btn:hover, .credits-tab .btn:hover { border-color: var(--ink); }
   .lib .btn.primary, .credits-tab .btn.primary, .ws-form .btn { background: var(--ink); color: var(--on-ink); border-color: var(--ink); height: 40px; padding: 0 16px; }
+  .row .t b .e { display: inline-grid; place-items: center; width: 15px; height: 15px; margin-right: 5px; border-radius: 3px; background: var(--muted); color: var(--bg); font: 700 9px/1 inherit; font-style: normal; vertical-align: 1px; }
+  .row .acts .dur { align-self: center; margin-right: 6px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .row.is-artist img, .row.is-artist .ph { border-radius: 50%; } /* no «.round»: ya es la clase de los botones circulares */
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 4px 4px; }
+  .chip { height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+  .chip:hover { border-color: var(--ink); }
+  .chip[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  .sec-row { display: flex; align-items: baseline; justify-content: space-between; }
+  .lib .link { border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; padding: 4px; }
+  .lib .link:hover { color: var(--ink); text-decoration: underline; }
+  .top-result { position: relative; display: grid; gap: 4px; padding: 14px; margin: 0 4px; border-radius: 12px; background: var(--hover); }
+  .top-result.open { cursor: pointer; } .top-result.open:focus-visible { outline: 2px solid var(--ink); }
+  .top-result img, .top-result .ph { width: 88px; height: 88px; border-radius: 8px; object-fit: cover; box-shadow: 0 6px 18px rgba(0,0,0,.25); margin-bottom: 8px; }
+  .top-result.is-artist img, .top-result.is-artist .ph { border-radius: 50%; }
+  .top-result b { font-size: 24px; font-weight: 800; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .top-result span { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 56px; }
+  .top-play { position: absolute; right: 14px; bottom: 14px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--ink); color: var(--on-ink); font-size: 16px; cursor: pointer; }
+  .top-play:hover { transform: scale(1.06); }
+  .recent { display: block; width: 100%; text-align: left; padding: 8px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
+  .recent:hover { background: var(--hover); }
+  .lib .btn.more { display: block; margin: 10px auto 0; }
   .lib .sec { margin: 12px 4px 4px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
   .lib .msg { color: var(--muted); margin: 8px 4px; }
   .lib ol.steps { padding-left: 20px; margin: 6px 0 12px; color: var(--muted); } .lib ol.steps li { margin-bottom: 6px; }

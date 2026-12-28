@@ -153,7 +153,7 @@ These work even when SIDE B isn't focused:
 
 Connect from the **Queue** tab of the side panel, or at the start if you pick Spotify. Once connected you get:
 - **Queue:** what's playing and what's next. If it's empty, SIDE B tells you why (a single song is playing, with no playlist or album).
-- **Search:** songs, artists and albums. Open an artist to see their discography, or an album to see its songs.
+- **Search, like Spotify:** results as you type, with All · Songs · Artists · Albums · Playlists filters, a top result, each song's length and E (explicit) tag, "Show more" in pages of 10, double-click to play and recent searches. Open an artist to see their discography, or an album or playlist to see its songs.
 - **Playlists:** yours and the ones you follow; open them to see their songs.
 - **Play and queue** from anywhere. A song from an album or playlist plays inside it, so Spotify knows what comes next.
 - **Like** what's playing with the heart in the controls.

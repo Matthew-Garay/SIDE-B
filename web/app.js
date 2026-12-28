@@ -1772,7 +1772,9 @@ function bindInput() {
   on($('wrClose'), 'click', () => $('wrapped').close());
   on($('wrapped'), 'click', (e) => { if (e.target === $('wrapped')) $('wrapped').close(); });
   document.querySelectorAll('.ptabs [role=tab]').forEach((b) => on(b, 'click', () => setTab(b.dataset.tab)));
-  on($('libQ'), 'input', (e) => { clearTimeout(lib.timer); lib.timer = setTimeout(() => { lib.q = e.target.value.trim(); renderLib(); }, 350); });
+  const runSearch = () => { clearTimeout(lib.timer); lib.q = $('libQ').value.trim(); lib.view = null; renderLib(); };
+  on($('libQ'), 'input', () => { clearTimeout(lib.timer); lib.timer = setTimeout(runSearch, 300); }); // mientras escribes, como Spotify
+  on($('libQ'), 'keydown', (e) => { if (e.key === 'Enter') runSearch(); });
   on($('tlike'), 'click', toggleLike);
   on(glCanvas, 'dblclick', (e) => { // doble clic en el disco del centro: ver la portada en grande
     const h = hitIndex(e);
@@ -2006,7 +2008,7 @@ async function openWeek(days = 7) {
 }
 
 // ---------- Spotify (API web, opcional): cola, búsqueda, listas y "me gusta" ----------
-const lib = { tab: 'lyrics', status: null, q: '', timer: 0, poll: 0, view: null }; // view: artista, álbum o lista abiertos
+const lib = { tab: 'lyrics', status: null, q: '', timer: 0, poll: 0, view: null, searchType: 'all', seq: 0, page: null }; // view: artista, álbum o lista abiertos
 const spGet = (path) => fetch(path).then((r) => r.json()).catch(() => ({ ok: false, msg: 'Sin conexión con el ayudante.' }));
 function setTab(tab) {
   lib.tab = tab; lib.view = null;
@@ -2021,7 +2023,10 @@ const libBox = () => ($('spDlg').open ? $('spBody') : $('libList')); // el asist
 const libMsg = (text) => libBox().replaceChildren(el('p', 'msg', text));
 function trackRow(x, acts) {
   const r = el('div', 'row'), t = el('div', 't'), a = el('div', 'acts');
-  t.append(el('b', null, x.name), el('span', null, x.sub ?? x.artists ?? ''));
+  const name = el('b', null, x.name);
+  if (x.explicit) name.prepend(Object.assign(el('i', 'e', 'E'), { title: T('Explícita') }));
+  t.append(name, el('span', null, x.sub ?? x.artists ?? ''));
+  if (x.dur) a.append(el('span', 'dur', fmt(x.dur / 1000)));
   for (const [label, title, fn] of acts) {
     const b = el('button', null, label);
     b.type = 'button'; b.title = T(title); b.setAttribute('aria-label', `${T(title)}: ${x.name}`); // las filas no pasan por el traductor (llevan nombres)
@@ -2037,6 +2042,93 @@ const queueAct = (x) => ['+', 'Añadir a la cola', async () => { if ((await comm
 const playInAct = (x, ctx) => ['▶', 'Reproducir', async () => { if ((await command('sp_play', [x.uri, ctx]))?.ok) setStatus('Reproduciendo en Spotify', 'ok', true); }];
 const openAct = (kind, x) => ['›', 'Abrir', () => { lib.view = { kind, id: x.id || x.uri.split(':').pop(), uri: x.uri, back: lib.view }; renderLib(); }];
 const albumRow = (x) => trackRow({ ...x, sub: [x.artists, x.year].filter(Boolean).join(' · ') }, [playAct(x), openAct('album', x)]);
+// ---------- búsqueda, como la de Spotify: filtros, resultado principal, «Mostrar más» y búsquedas recientes ----------
+const SEARCH_TABS = [['all', 'Todo'], ['track', 'Canciones'], ['artist', 'Artistas'], ['album', 'Álbumes'], ['playlist', 'Listas']];
+const SEARCH_KEY = { track: 'tracks', artist: 'artists', album: 'albums', playlist: 'playlists' };
+let recent = [];
+try { recent = JSON.parse(localStorage.getItem('mono-sp-recent') || '[]').filter((x) => typeof x === 'string').slice(0, 8); } catch {}
+function saveRecent(list) { recent = list; try { localStorage.setItem('mono-sp-recent', JSON.stringify(list)); } catch {} }
+const rememberSearch = (q) => saveRecent([q, ...recent.filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, 8));
+const fold = (v) => (v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+function topResult(d, q) { // como Spotify: el artista si su nombre es justo lo buscado; si no, la primera canción
+  const a = d.artists[0];
+  if (a && fold(a.name) === fold(q)) return { kind: 'artist', x: a };
+  if (d.tracks[0]) return { kind: 'track', x: d.tracks[0] };
+  if (a) return { kind: 'artist', x: a };
+  return d.albums[0] ? { kind: 'album', x: d.albums[0] } : d.playlists[0] ? { kind: 'playlist', x: d.playlists[0] } : null;
+}
+const songRow = (x) => { const r = trackRow(x, [playAct(x), queueAct(x)]); r.addEventListener('dblclick', playAct(x)[2]); return r; }; // doble clic: suena
+const artistRow = (x) => { const r = trackRow({ ...x, sub: T('Artista') }, [playAct(x), openAct('artist', x)]); r.classList.add('is-artist'); return r; };
+const playlistRow = (x) => trackRow({ ...x, sub: [x.owner, x.count != null && `${x.count} ${T('canciones')}`].filter(Boolean).join(' · ') }, [playAct(x), openAct('playlist', x)]);
+const SEARCH_ROW = { track: songRow, artist: artistRow, album: (x) => albumRow(x), playlist: playlistRow };
+function topCard({ kind, x }) {
+  const c = el('div', 'top-result' + (kind === 'artist' ? ' is-artist' : '')), play = el('button', 'top-play', '▶');
+  const sub = { artist: T('Artista'), track: `${T('Canción')} · ${x.artists}`, album: `${T('Álbum')} · ${x.artists}`, playlist: `${T('Lista')} · ${x.owner || ''}` }[kind];
+  play.type = 'button'; play.title = T('Reproducir'); play.setAttribute('aria-label', `${T('Reproducir')}: ${x.name}`);
+  play.addEventListener('click', (e) => { e.stopPropagation(); playAct(x)[2](); });
+  c.append(thumb(x.img), el('b', null, x.name), el('span', null, sub), play);
+  if (kind === 'track') c.addEventListener('dblclick', playAct(x)[2]);
+  else { c.classList.add('open'); c.tabIndex = 0; c.addEventListener('click', openAct(kind, x)[2]); }
+  return c;
+}
+function searchSection(label, kind) { // «Canciones · Ver todas» lleva al filtro de ese tipo
+  const head = el('div', 'sec-row'), all = el('button', 'link', 'Ver todas');
+  all.type = 'button'; all.addEventListener('click', () => { lib.searchType = kind; renderSearch(); });
+  head.append(el('p', 'sec', label), all);
+  return head;
+}
+async function renderSearch(more = false) {
+  const box = $('libList'), q = lib.q, kind = lib.searchType, seq = ++lib.seq;
+  if (!q) { // caja vacía: búsquedas recientes, como Spotify
+    const out = [el('p', 'msg', 'Busca canciones, artistas, álbumes o listas en todo Spotify.')];
+    if (recent.length) {
+      const head = el('div', 'sec-row'), clear = el('button', 'link', 'Borrar');
+      clear.type = 'button'; clear.addEventListener('click', () => { saveRecent([]); renderSearch(); });
+      head.append(el('p', 'sec', 'Búsquedas recientes'), clear);
+      out.push(head, ...recent.map((text) => {
+        const b = el('button', 'recent', text); b.type = 'button';
+        b.addEventListener('click', () => { $('libQ').value = text; lib.q = text; renderSearch(); });
+        return b;
+      }));
+    }
+    return box.replaceChildren(...out);
+  }
+  const chips = el('div', 'chips');
+  chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', T('Filtrar resultados'));
+  for (const [k, label] of SEARCH_TABS) {
+    const b = el('button', 'chip', label); b.type = 'button'; b.setAttribute('aria-pressed', String(k === kind));
+    b.addEventListener('click', () => { lib.searchType = k; renderSearch(); });
+    chips.append(b);
+  }
+  if (!more) { lib.page = null; box.replaceChildren(chips, el('p', 'msg', 'Cargando…')); }
+  const offset = more ? lib.page.items.length : 0;
+  const r = await spGet(`/sp/search?q=${encodeURIComponent(q)}&type=${kind}&offset=${offset}`);
+  if (seq !== lib.seq || lib.tab !== 'search' || lib.view) return; // llegó tarde: ya se buscó otra cosa
+  if (!r.ok) return box.replaceChildren(chips, el('p', 'msg', r.msg));
+  const d = r.data, out = [chips], none = el('p', 'msg', `Sin resultados para «${q}».`);
+  if (kind === 'all') {
+    const top = topResult(d, q);
+    if (!top) out.push(none);
+    else { rememberSearch(q); out.push(el('p', 'sec', 'Resultado principal'), topCard(top)); }
+    for (const [k, label] of SEARCH_TABS.slice(1)) {
+      const items = d[SEARCH_KEY[k]];
+      if (items.length) out.push(searchSection(label, k), ...items.slice(0, 4).map(SEARCH_ROW[k]));
+    }
+  } else {
+    const items = (more ? lib.page.items : []).concat(d[SEARCH_KEY[kind]]);
+    lib.page = { items };
+    if (items.length) rememberSearch(q);
+    out.push(...(items.length ? items.map(SEARCH_ROW[kind]) : [none]));
+    if (d.more) {
+      const b = el('button', 'btn more', 'Mostrar más'); b.type = 'button';
+      b.addEventListener('click', () => { b.disabled = true; renderSearch(true); });
+      out.push(b);
+    }
+  }
+  const keep = box.scrollTop;
+  box.replaceChildren(...out);
+  box.scrollTop = more ? keep : 0;
+}
 async function renderDetail() { // página de un artista, un álbum o una lista, con «Atrás»
   const v = lib.view, tab = lib.tab;
   libMsg('Cargando…');
@@ -2074,9 +2166,9 @@ async function renderLib() {
   if (!st.data.configured) return renderSetup();
   if (!st.data.connected) return renderConnect();
   if (lib.view) return renderDetail();
-  if (tab === 'search' && !lib.q) return libMsg('Busca canciones, artistas o álbumes en todo Spotify.');
+  if (tab === 'search') return renderSearch();
   libMsg('Cargando…');
-  const r = await spGet(tab === 'queue' ? '/sp/queue' : tab === 'lists' ? '/sp/playlists' : '/sp/search?q=' + encodeURIComponent(lib.q));
+  const r = await spGet(tab === 'queue' ? '/sp/queue' : '/sp/playlists');
   if (lib.tab !== tab) return;
   if (!r.ok) return libMsg(r.msg);
   const out = [];
@@ -2084,14 +2176,8 @@ async function renderLib() {
     if (r.data.current) out.push(el('p', 'sec', 'Sonando'), trackRow(r.data.current, []));
     out.push(el('p', 'sec', 'A continuación'));
     out.push(...(r.data.queue.length ? r.data.queue.map((x) => trackRow(x, [playAct(x)])) : [el('p', 'msg', r.data.current ? 'Spotify no tiene nada en cola: estás escuchando una canción suelta, no una lista ni un álbum. Pon una lista desde «Listas» o añade canciones desde «Buscar».' : 'La cola está vacía. Añade canciones desde «Buscar».')]));
-  } else if (tab === 'lists') {
-    out.push(...(r.data.length ? r.data.map((x) => trackRow({ ...x, sub: `${x.count ?? '?'} canciones · ${x.owner || ''}` }, [playAct(x), openAct('playlist', x)])) : [el('p', 'msg', 'No tienes listas.')]));
   } else {
-    const { tracks, artists, albums } = r.data;
-    if (!tracks.length && !artists.length && !albums.length) out.push(el('p', 'msg', 'Sin resultados.'));
-    if (tracks.length) out.push(el('p', 'sec', 'Canciones'), ...tracks.map((x) => trackRow(x, [playAct(x), queueAct(x)])));
-    if (artists.length) out.push(el('p', 'sec', 'Artistas'), ...artists.map((x) => trackRow({ ...x, sub: T('Artista') }, [playAct(x), openAct('artist', x)])));
-    if (albums.length) out.push(el('p', 'sec', 'Álbumes'), ...albums.map(albumRow));
+    out.push(...(r.data.length ? r.data.map((x) => trackRow({ ...x, sub: `${x.count ?? '?'} canciones · ${x.owner || ''}` }, [playAct(x), openAct('playlist', x)])) : [el('p', 'msg', 'No tienes listas.')]));
   }
   const off = el('button', 'btn', 'Desconectar Spotify');
   off.type = 'button';

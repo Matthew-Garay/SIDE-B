@@ -207,7 +207,8 @@ def track_view(t):
         return None
     return {"uri": t.get("uri"), "id": t.get("id"), "name": t.get("name"),
             "artists": ", ".join(a.get("name", "") for a in t.get("artists") or []) or (t.get("show") or {}).get("name", ""),
-            "img": _img((t.get("album") or {}).get("images") or t.get("images"))}
+            "img": _img((t.get("album") or {}).get("images") or t.get("images")),
+            "album": (t.get("album") or {}).get("name"), "dur": t.get("duration_ms"), "explicit": bool(t.get("explicit"))}
 
 
 def queue():
@@ -215,11 +216,14 @@ def queue():
     return {"current": track_view(q.get("currently_playing")), "queue": [track_view(t) for t in (q.get("queue") or [])[:30]]}
 
 
+def playlist_view(x):
+    return {"uri": x.get("uri"), "id": x.get("id"), "name": x.get("name"), "img": _img(x.get("images")),
+            "count": (x.get("tracks") or x.get("items") or {}).get("total"), "owner": (x.get("owner") or {}).get("display_name")}
+
+
 def playlists():
     p = api("GET", "/me/playlists?limit=50") or {}
-    return [{"uri": x.get("uri"), "name": x.get("name"), "img": _img(x.get("images")),
-             "count": (x.get("tracks") or x.get("items") or {}).get("total"), "owner": (x.get("owner") or {}).get("display_name")}
-            for x in p.get("items") or [] if x]
+    return [playlist_view(x) for x in p.get("items") or [] if x]
 
 
 def album_view(a):
@@ -232,15 +236,26 @@ def artist_view(a):
     return {"uri": a.get("uri"), "id": a.get("id"), "name": a.get("name"), "img": _img(a.get("images"))}
 
 
-def search(q):
-    """Canciones, artistas y álbumes (Spotify da como máximo 10 de cada uno desde feb. 2026)."""
+SEARCH_TYPES = {"track": ("tracks", track_view), "artist": ("artists", artist_view),
+                "album": ("albums", album_view), "playlist": ("playlists", playlist_view)}
+
+
+def search(q, kind="all", offset=0):
+    """Como en Spotify: «all» trae canciones, artistas, álbumes y listas; un tipo solo trae su página siguiente
+    (Spotify da como máximo 10 por petición desde feb. 2026, pero deja paginar con offset)."""
     q = (q or "").strip()[:100]
+    if kind != "all" and kind not in SEARCH_TYPES or not isinstance(offset, int) or not 0 <= offset <= 990:
+        raise ValueError("búsqueda")
+    out = {k: [] for k, _ in SEARCH_TYPES.values()}
     if not q:
-        return {"tracks": [], "artists": [], "albums": []}
-    r = api("GET", "/search?type=track,artist,album&limit=10&q=" + quote(q)) or {}
-    items = lambda k: [x for x in (r.get(k) or {}).get("items") or [] if x]
-    return {"tracks": [track_view(t) for t in items("tracks")], "artists": [artist_view(a) for a in items("artists")],
-            "albums": [album_view(a) for a in items("albums")]}
+        return {**out, "more": False}
+    types = list(SEARCH_TYPES) if kind == "all" else [kind]
+    r = api("GET", f"/search?type={','.join(types)}&limit=10&offset={offset}&q=" + quote(q)) or {}
+    for t in types:
+        key, view = SEARCH_TYPES[t]
+        out[key] = [view(x) for x in (r.get(key) or {}).get("items") or [] if x]  # Spotify mete huecos (null) en listas
+    out["more"] = kind != "all" and bool((r.get(SEARCH_TYPES[kind][0]) or {}).get("next"))
+    return out
 
 
 def _pages(path, pages):

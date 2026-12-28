@@ -258,8 +258,11 @@ class SpotifyVistas(unittest.TestCase):
         def fake(method, path, body=None, retry=True):
             self.calls.append((method, path, body))
             if path.startswith("/search"):
-                return {"tracks": {"items": [{**trk, "album": alb}]}, "artists": {"items": [{"uri": "spotify:artist:" + "c" * 22, "id": "c" * 22, "name": "X", "images": img}]},
-                        "albums": {"items": [alb, None]}}
+                return {"tracks": {"items": [{**trk, "album": alb, "duration_ms": 200500, "explicit": True}], "next": "x"},
+                        "artists": {"items": [{"uri": "spotify:artist:" + "c" * 22, "id": "c" * 22, "name": "X", "images": img}]},
+                        "albums": {"items": [alb, None]},
+                        "playlists": {"items": [None, {"uri": "spotify:playlist:" + "d" * 22, "id": "d" * 22, "name": "L", "images": img,
+                                                       "items": {"total": 7}, "owner": {"display_name": "Y"}}]}}
             if "/albums?" in path:  # discografía en páginas de 10
                 return {"items": [alb], "next": None if "offset=10" in path else "https://api.spotify.com/v1/artists/" + "c" * 22 + "/albums?offset=10&limit=10"}
             if path.startswith("/artists/"):
@@ -276,11 +279,23 @@ class SpotifyVistas(unittest.TestCase):
     def tearDown(self):
         self.sp.api = self.real
 
-    def test_busca_canciones_artistas_y_albumes(self):
-        r = self.sp.search("x")
-        self.assertEqual((len(r["tracks"]), len(r["artists"]), len(r["albums"])), (1, 1, 1))
+    def test_busca_como_spotify(self):
+        r = self.sp.search("x")  # «Todo»: los cuatro tipos en una petición, sin huecos
+        self.assertEqual([len(r[k]) for k in ("tracks", "artists", "albums", "playlists")], [1, 1, 1, 1])
+        self.assertIn("type=track,artist,album,playlist&limit=10&offset=0", self.calls[-1][1])
         self.assertEqual((r["albums"][0]["year"], r["albums"][0]["img"]), ("2024", "u64"))
-        self.assertEqual(self.sp.search("  "), {"tracks": [], "artists": [], "albums": []})
+        self.assertEqual((r["tracks"][0]["dur"], r["tracks"][0]["explicit"], r["tracks"][0]["album"]), (200500, True, "Disco"))
+        self.assertEqual((r["playlists"][0]["count"], r["playlists"][0]["owner"]), (7, "Y"))
+        self.assertFalse(r["more"])  # en «Todo» no se pagina
+
+    def test_busca_un_tipo_con_mas_paginas(self):
+        r = self.sp.search("x", "track", 20)
+        self.assertIn("type=track&limit=10&offset=20", self.calls[-1][1])
+        self.assertTrue(r["more"])  # Spotify dio "next": hay «Mostrar más»
+        self.assertEqual(self.sp.search("  ")["more"], False)
+        for bad in (("x", "episodio", 0), ("x", "track", -1), ("x", "track", 1000), ("x", "track", "10")):
+            with self.assertRaises(ValueError):
+                self.sp.search(*bad)
 
     def test_artista_con_discografia_en_paginas(self):
         r = self.sp.artist("c" * 22)

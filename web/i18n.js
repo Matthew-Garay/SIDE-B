@@ -267,7 +267,6 @@ const DICT = {
   "Álbumes y sencillos": ["Albums and singles", "Álbuns e singles", "Albums et singles", "Alben und Singles", "Album e singoli"],
   "Sin álbumes.": ["No albums.", "Sem álbuns.", "Aucun album.", "Keine Alben.", "Nessun album."],
   "Sin canciones.": ["No songs.", "Sem músicas.", "Aucun titre.", "Keine Songs.", "Nessun brano."],
-  "Busca canciones, artistas o álbumes en todo Spotify.": ["Search songs, artists or albums across Spotify.", "Busque músicas, artistas ou álbuns em todo o Spotify.", "Cherchez des titres, artistes ou albums dans tout Spotify.", "Suche Songs, Künstler oder Alben in ganz Spotify.", "Cerca brani, artisti o album in tutto Spotify."],
   "Busca canciones, artistas o álbumes": ["Search songs, artists or albums", "Busque músicas, artistas ou álbuns", "Cherchez titres, artistes ou albums", "Songs, Künstler oder Alben suchen", "Cerca brani, artisti o album"],
   "Spotify no deja ver las canciones de esta lista desde apps como SIDE B (pasa con las listas creadas por Spotify). Puedes reproducirla entera.": ["Spotify doesn't let apps like SIDE B see the songs in this playlist (it happens with playlists made by Spotify). You can play it whole.", "O Spotify não deixa apps como o SIDE B ver as músicas desta playlist (acontece com as playlists criadas pelo Spotify). Você pode tocá-la inteira.", "Spotify ne laisse pas les apps comme SIDE B voir les titres de cette playlist (c’est le cas des playlists créées par Spotify). Vous pouvez la lire en entier.", "Spotify lässt Apps wie SIDE B die Songs dieser Playlist nicht sehen (bei Playlists von Spotify). Du kannst sie komplett abspielen.", "Spotify non permette ad app come SIDE B di vedere i brani di questa playlist (succede con le playlist create da Spotify). Puoi riprodurla tutta."],
   "Créditos": ["Credits", "Créditos", "Crédits", "Credits", "Crediti"],
@@ -279,6 +278,18 @@ const DICT = {
   "Correo": ["Email", "E-mail", "E-mail", "E-Mail", "Email"],
   "Web": ["Website", "Site", "Site web", "Website", "Sito web"],
   "Hecho por": ["Made by","Feito por","Fait par","Gemacht von","Fatto da"],
+  "Todo": ["All", "Tudo", "Tout", "Alle", "Tutto"],
+  "Resultado principal": ["Top result", "Melhor resultado", "Meilleur résultat", "Top-Ergebnis", "Risultato principale"],
+  "Ver todas": ["Show all", "Ver tudo", "Tout afficher", "Alle anzeigen", "Mostra tutto"],
+  "Mostrar más": ["Show more", "Mostrar mais", "Afficher plus", "Mehr anzeigen", "Mostra altro"],
+  "Búsquedas recientes": ["Recent searches", "Pesquisas recentes", "Recherches récentes", "Letzte Suchen", "Ricerche recenti"],
+  "Borrar": ["Clear", "Limpar", "Effacer", "Löschen", "Cancella"],
+  "Canción": ["Song", "Música", "Titre", "Song", "Brano"],
+  "Lista": ["Playlist", "Playlist", "Playlist", "Playlist", "Playlist"],
+  "canciones": ["songs", "músicas", "titres", "Songs", "brani"],
+  "Explícita": ["Explicit", "Explícita", "Explicite", "Explizit", "Esplicito"],
+  "Filtrar resultados": ["Filter results", "Filtrar resultados", "Filtrer les résultats", "Ergebnisse filtern", "Filtra risultati"],
+  "Busca canciones, artistas, álbumes o listas en todo Spotify.": ["Search songs, artists, albums or playlists across Spotify.", "Busque músicas, artistas, álbuns ou playlists em todo o Spotify.", "Cherchez des titres, artistes, albums ou playlists dans tout Spotify.", "Suche Songs, Künstler, Alben oder Playlists in ganz Spotify.", "Cerca brani, artisti, album o playlist in tutto Spotify."],
   "Código fuente": ["Source code","Código-fonte","Code source","Quellcode","Codice sorgente"],
   "Novedades": ["What's new","Novidades","Nouveautés","Neuigkeiten","Novità"],
   "Reportar un problema": ["Report a problem","Relatar um problema","Signaler un problème","Problem melden","Segnala un problema"],
@@ -362,6 +373,7 @@ const DICT = {
 };
 // textos con datos dentro: [patrón, traducciones]; los grupos que estén en DICT también se traducen
 const PATTERNS = [
+  [/^Sin resultados para «(.+)»\.$/, ["No results for “$1”.","Nenhum resultado para «$1».","Aucun résultat pour « $1 ».","Keine Ergebnisse für „$1“.","Nessun risultato per «$1»."]],
   [/^La cola, la búsqueda y las listas usan una cuenta de Spotify\. Con (.+) ya tienes letra, controles, formatos y tarjetas\.$/, ["Queue, search and playlists use a Spotify account. With $1 you already get lyrics, controls, formats and cards.","A fila, a busca e as playlists usam uma conta do Spotify. Com $1 você já tem letra, controles, formatos e cartões.","La file d’attente, la recherche et les playlists utilisent un compte Spotify. Avec $1, vous avez déjà les paroles, les commandes, les formats et les cartes.","Warteschlange, Suche und Playlists nutzen ein Spotify-Konto. Mit $1 hast du bereits Songtexte, Steuerung, Formate und Karten.","Coda, ricerca e playlist usano un account Spotify. Con $1 hai già testi, controlli, formati e schede."]],
   [/^(\d+\.\d+\.\d+) · hecho por$/, ["$1 · made by","$1 · criado por","$1 · créé par","$1 · erstellt von","$1 · creato da"]],
   [/^Conectado a (.+)$/, ["Connected to $1","Conectado a $1","Connecté à $1","Verbunden mit $1","Collegato a $1"]],
@@ -404,7 +416,7 @@ export function T(text) {
   return text;
 }
 // lo que muestra nombres de canciones, artistas o letras no se traduce
-const SKIP = '#title, #sub, #lyricsBody, #lyricLine, #wrTracks, #wrArtists, .row, script, style';
+const SKIP = '#title, #sub, #lyricsBody, #lyricLine, #wrTracks, #wrArtists, .row, .top-result, .recent, script, style';
 const ATTRS = ['aria-label', 'title', 'placeholder', 'alt', 'aria-valuetext'];
 function translateNode(n) {
   if (n.nodeType === 3) {
