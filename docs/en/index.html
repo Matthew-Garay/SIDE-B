@@ -7,7 +7,11 @@
 <meta name="description" content="SIDE B turns whatever is playing on Windows into a 3D CD, cassette or turntable, with karaoke lyrics, a desktop widget and share cards for stories. Free and open source.">
 <meta property="og:title" content="SIDE B">
 <meta property="og:description" content="Your music as a 3D record on your Windows desktop.">
-<meta property="og:image" content="../capturas/principal.png">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://matthew-garay.github.io/SIDE-B/en/">
+<meta property="og:image" content="https://matthew-garay.github.io/SIDE-B/capturas/principal.png">
+<meta property="og:image:alt" content="SIDE B: a spinning CD with synced lyrics next to it">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="../logo.png">
 <link rel="alternate" hreflang="es" href="../">
 <link rel="preload" href="../SchibstedGrotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -23,9 +27,9 @@
     <h1>SIDE B</h1>
     <p class="lede">Whatever is playing on your PC, turned into a record spinning on your desktop.</p>
     <div class="actions">
-      <a class="btn primary" href="https://github.com/Matthew-Garay/SIDE-B/releases/latest">Download for Windows</a>
+      <a class="btn primary" id="download" href="https://github.com/Matthew-Garay/SIDE-B/releases/latest">Download for Windows</a>
       <a class="btn" href="https://github.com/Matthew-Garay/SIDE-B">View the code</a>
-      <span class="note">Free and open source (MIT) · Windows 10 and 11</span>
+      <span class="note">Free and open source (MIT) · Windows 10 and 11<span id="ver" hidden></span></span>
     </div>
     <figure class="shot"><img src="../capturas/principal.png" alt="SIDE B: a CD spinning in its player, synced lyrics on the right and the controls below (interface in Spanish)" width="1280" height="800"></figure>
 
@@ -109,12 +113,13 @@
   </main>
 
   <footer>
-    <span>Made by <a href="https://github.com/Matthew-Garay">Matthew Garay</a></span>
+    <span>© 2026 <a href="https://github.com/Matthew-Garay">Matthew Garay</a></span>
     <a href="https://github.com/Matthew-Garay/SIDE-B/blob/main/LICENSE">MIT license</a>
     <a href="https://github.com/Matthew-Garay/SIDE-B/issues/new/choose">Report a problem</a>
     <a href="https://github.com/Matthew-Garay/SIDE-B/blob/main/README.en.md">Read the docs</a>
     <span>SIDE B is an independent project, not affiliated with Spotify, YouTube Music, Apple Music, iTunes, Deezer, TIDAL, Amazon Music, LRCLIB, Microsoft Windows, Instagram, WhatsApp or TikTok. Their names are trademarks of their owners.</span>
   </footer>
 </div>
+<script src="../release.js" defer></script>
 </body>
 </html>

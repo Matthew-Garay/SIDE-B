@@ -55,3 +55,4 @@ code { font: 15px ui-monospace, Consolas, monospace; background: var(--panel); p
 .warn b { color: var(--ink); }
 @media (max-width: 760px) { header.top nav a:not(.lang) { display: none; } .split { grid-template-columns: 1fr; } .strip img { height: 260px; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+#ver::before { content: " · "; } /* la versión va pegada a la nota, solo si GitHub respondió */
