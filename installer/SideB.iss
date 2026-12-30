@@ -2,7 +2,7 @@
 ; Se instala solo para el usuario actual (sin permisos de administrador), en %LOCALAPPDATA%\Programs\SIDE B.
 ; la versión: el CI la pasa con /DAppVersion=<etiqueta>
 #ifndef AppVersion
-  #define AppVersion "1.4.5"
+  #define AppVersion "1.4.6"
 #endif
 
 [Setup]
@@ -74,7 +74,8 @@ Type: filesandordirs; Name: "{autoprograms}\Lado B"
 Type: files; Name: "{autodesktop}\Lado B.lnk"
 
 [Files]
-Source: "..\dist\SideB.exe"; DestDir: "{app}"; Flags: ignoreversion
+; SIDE B en carpeta (SideB.exe + _internal): arranca sin descomprimir en %TEMP% y Restart Manager puede cerrarlo
+Source: "..\dist\carpeta\SideB\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"
 Source: "..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"
 Source: "..\licenses\*"; DestDir: "{app}\licenses"
