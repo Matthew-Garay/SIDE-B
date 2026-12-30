@@ -82,7 +82,7 @@ class Ayudante(unittest.TestCase):
         T, A = "spotify:track:" + "a" * 22, "spotify:album:" + "b" * 22
         self.assertEqual(self.control({"action": "sp_play", "value": [T, "javascript:x"]}), 400)  # canción dentro de su álbum
         self.assertEqual(self.control({"action": "sp_play", "value": [T, A, A]}), 400)
-        self.assertEqual(self.req("POST", "/control", "x" * 300, **{"X-Mono": "1"})[0], 400)  # demasiado grande
+        self.assertEqual(self.req("POST", "/control", "x" * 5000, **{"X-Mono": "1"})[0], 400)  # demasiado grande
 
     def test_datos_de_cuenta_protegidos(self):
         for path in ("/stats", "/sp/status", "/callback", "/covers/" + "0" * 20 + ".jpg"):
@@ -254,11 +254,12 @@ class SpotifyVistas(unittest.TestCase):
         img = [{"url": "u300", "width": 300}, {"url": "u64", "width": 64}]
         alb = {"uri": "spotify:album:" + "b" * 22, "id": "b" * 22, "name": "Disco", "images": img, "artists": [{"name": "X"}],
                "release_date": "2024-05-01", "total_tracks": 2, "album_type": "album"}
-        trk = {"uri": "spotify:track:" + "a" * 22, "id": "a" * 22, "name": "Tema", "artists": [{"name": "X"}], "track_number": 1}
+        trk = {"uri": "spotify:track:" + "a" * 22, "id": "a" * 22, "name": "Tema", "artists": [{"name": "X", "id": "c" * 22}], "track_number": 1}
+        otro = {**trk, "id": "f" * 22, "name": "De otro", "artists": [{"name": "X Tributo", "id": "e" * 22}]}
         def fake(method, path, body=None, retry=True):
             self.calls.append((method, path, body))
             if path.startswith("/search"):
-                return {"tracks": {"items": [{**trk, "album": alb, "duration_ms": 200500, "explicit": True}], "next": "x"},
+                return {"tracks": {"items": [{**trk, "album": alb, "duration_ms": 200500, "explicit": True}, {**otro, "album": alb}], "next": "x"},
                         "artists": {"items": [{"uri": "spotify:artist:" + "c" * 22, "id": "c" * 22, "name": "X", "images": img}]},
                         "albums": {"items": [alb, None]},
                         "playlists": {"items": [None, {"uri": "spotify:playlist:" + "d" * 22, "id": "d" * 22, "name": "L", "images": img,
@@ -281,7 +282,8 @@ class SpotifyVistas(unittest.TestCase):
 
     def test_busca_como_spotify(self):
         r = self.sp.search("x")  # «Todo»: los cuatro tipos en una petición, sin huecos
-        self.assertEqual([len(r[k]) for k in ("tracks", "artists", "albums", "playlists")], [1, 1, 1, 1])
+        self.assertEqual([len(r[k]) for k in ("tracks", "artists", "albums", "playlists")], [2, 1, 1, 1])
+        self.assertEqual((r["tracks"][0]["artist_list"], r["tracks"][0]["album_id"]), ([{"id": "c" * 22, "name": "X"}], "b" * 22))
         self.assertIn("type=track,artist,album,playlist&limit=10&offset=0", self.calls[-1][1])
         self.assertEqual((r["albums"][0]["year"], r["albums"][0]["img"]), ("2024", "u64"))
         self.assertEqual((r["tracks"][0]["dur"], r["tracks"][0]["explicit"], r["tracks"][0]["album"]), (200500, True, "Disco"))
@@ -300,6 +302,8 @@ class SpotifyVistas(unittest.TestCase):
     def test_artista_con_discografia_en_paginas(self):
         r = self.sp.artist("c" * 22)
         self.assertEqual((r["artist"]["name"], len(r["albums"])), ("X", 2))  # junta las dos páginas
+        self.assertEqual([t["name"] for t in r["top"]], ["Tema"])  # populares: solo las suyas, no las de «X Tributo»
+        self.assertTrue(any('artist%3A%22X%22' in c[1] for c in self.calls))
         with self.assertRaises(ValueError):
             self.sp.artist("../me")
 
@@ -310,6 +314,22 @@ class SpotifyVistas(unittest.TestCase):
         with self.assertRaises(self.sp.SpotifyError) as e:
             self.sp.playlist("e" * 22)
         self.assertEqual(e.exception.kind, "hidden")
+
+    def test_spotify_lento_es_sin_conexion(self):
+        from unittest import mock
+        self.sp.api = self.real
+        with mock.patch.object(self.sp, "_access", return_value="t"), mock.patch.object(self.sp, "urlopen", side_effect=TimeoutError("lento")):
+            with self.assertRaises(self.sp.SpotifyError) as e:
+                self.sp.api("GET", "/me")
+        self.assertEqual(e.exception.kind, "net")  # «Sin conexión con Spotify», no «Error inesperado»
+
+    def test_reproducir_varias_desde_una(self):
+        uris = ["spotify:track:" + c * 22 for c in "abc"]
+        self.sp.play_tracks(uris, 1)
+        self.assertEqual(self.calls[-1][2], {"uris": uris, "offset": {"position": 1}})  # suena la 2.ª y siguen las demás
+        for bad in ((uris, 3), (uris, -1), (uris, True), ([], 0), (["spotify:album:" + "b" * 22], 0), ("x", 0)):
+            with self.assertRaises(ValueError):
+                self.sp.play_tracks(*bad)
 
     def test_reproducir_dentro_del_album(self):
         T, A = "spotify:track:" + "a" * 22, "spotify:album:" + "b" * 22

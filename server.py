@@ -604,7 +604,9 @@ class Handler(SimpleHTTPRequestHandler):
             return webbrowser.open(spotify_api.login_url())
         if action == "sp_logout":
             return spotify_api.logout()
-        if action == "sp_play":  # una URI, o [canción, álbum/lista] para que suene dentro de su contexto
+        if action == "sp_play":  # una URI, [canción, álbum/lista] (dentro de su contexto) o {"uris", "index"} (varias)
+            if isinstance(value, dict):
+                return spotify_api.play_tracks(value["uris"], value["index"])
             return spotify_api.play(*value) if isinstance(value, list) else spotify_api.play(value)
         if action == "sp_queue":
             return spotify_api.enqueue(value)
@@ -626,7 +628,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_error(403)
         try:
             length = int(self.headers.get("Content-Length", 0))
-            if not 0 < length <= 256:
+            if not 0 < length <= 4096:  # cabe una lista de 50 canciones
                 raise ValueError("tamaño")
             body = json.loads(self.rfile.read(length))
             action, value = body.get("action"), body.get("value")
@@ -646,6 +648,9 @@ class Handler(SimpleHTTPRequestHandler):
             elif action == "repeat":
                 if value not in (0, 1, 2) or isinstance(value, bool):
                     raise ValueError("repetir")
+            elif action == "sp_play" and isinstance(value, dict):  # {"uris": [...], "index": n}: varias, empezando por una
+                if set(value) != {"uris", "index"}:
+                    raise ValueError("uris")
             elif action == "sp_play" and isinstance(value, list):
                 if len(value) != 2 or not all(isinstance(v, str) and spotify_api.URI.match(v) for v in value):
                     raise ValueError("uri")

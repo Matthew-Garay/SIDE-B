@@ -2021,11 +2021,20 @@ function setTab(tab) {
 }
 const libBox = () => ($('spDlg').open ? $('spBody') : $('libList')); // el asistente sirve en el panel y en el diálogo de inicio
 const libMsg = (text) => libBox().replaceChildren(el('p', 'msg', text));
+const nSongs = (n) => `${n} ${T(n === 1 ? 'canción' : 'canciones')}`;
+const openView = (kind, id) => { lib.view = { kind, id, uri: `spotify:${kind}:${id}`, back: lib.view }; renderLib(); };
 function trackRow(x, acts) {
-  const r = el('div', 'row'), t = el('div', 't'), a = el('div', 'acts');
+  const r = el('div', 'row' + (x.id && x.id === lib.nowId ? ' now' : '')), t = el('div', 't'), a = el('div', 'acts');
+  if (x.id) r.dataset.id = x.id;
   const name = el('b', null, x.name);
   if (x.explicit) name.prepend(Object.assign(el('i', 'e', 'E'), { title: T('Explícita') }));
-  t.append(name, el('span', null, x.sub ?? x.artists ?? ''));
+  const sub = el('span', null, x.sub ?? (x.artist_list?.length ? '' : x.artists ?? ''));
+  if (x.sub == null && x.artist_list?.length) x.artist_list.forEach((ar, k) => { // como en Spotify: cada artista abre su página
+    const b = el('button', 'to-artist', ar.name); b.type = 'button'; b.setAttribute('aria-label', `${T('Ver artista')}: ${ar.name}`);
+    b.addEventListener('click', (e) => { e.stopPropagation(); openView('artist', ar.id); });
+    sub.append(...(k ? [', ', b] : [b]));
+  });
+  t.append(name, sub);
   if (x.dur) a.append(el('span', 'dur', fmt(x.dur / 1000)));
   for (const [label, title, fn] of acts) {
     const b = el('button', null, label);
@@ -2033,13 +2042,23 @@ function trackRow(x, acts) {
     b.addEventListener('click', fn);
     a.append(b);
   }
-  r.append(thumb(x.img), t, a);
+  const inThisAlbum = lib.view?.kind === 'album' && lib.view.id === x.album_id;
+  if (x.album_id && !inThisAlbum) { // la portada abre el álbum
+    const b = el('button', 'to-album'); b.type = 'button'; b.setAttribute('aria-label', `${T('Ver álbum')}: ${x.album || x.name}`);
+    b.append(thumb(x.img)); b.addEventListener('click', (e) => { e.stopPropagation(); openView('album', x.album_id); });
+    r.append(b, t, a);
+  } else r.append(thumb(x.img), t, a);
   return r;
 }
+function markNowPlaying() { document.querySelectorAll('#libList .row[data-id]').forEach((row) => row.classList.toggle('now', row.dataset.id === lib.nowId)); }
 const playAct = (x) => ['▶', 'Reproducir', async () => { if ((await command('sp_play', x.uri))?.ok) setStatus('Reproduciendo en Spotify', 'ok', true); }];
 const queueAct = (x) => ['+', 'Añadir a la cola', async () => { if ((await command('sp_queue', x.uri))?.ok) setStatus('Añadida a la cola', 'ok', true); }];
 // dentro de un álbum o una lista la canción suena en su contexto: Spotify sabe qué sigue y la cola no queda vacía
 const playInAct = (x, ctx) => ['▶', 'Reproducir', async () => { if ((await command('sp_play', [x.uri, ctx]))?.ok) setStatus('Reproduciendo en Spotify', 'ok', true); }];
+// desde una lista (búsqueda, populares) suena esa y después siguen las demás, como en Spotify
+const playFromAct = (list, i) => ['▶', 'Reproducir', async () => {
+  if ((await command('sp_play', { uris: list.map((t) => t.uri), index: i }))?.ok) setStatus('Reproduciendo en Spotify', 'ok', true);
+}];
 const openAct = (kind, x) => ['›', 'Abrir', () => { lib.view = { kind, id: x.id || x.uri.split(':').pop(), uri: x.uri, back: lib.view }; renderLib(); }];
 const albumRow = (x) => trackRow({ ...x, sub: [x.artists, x.year].filter(Boolean).join(' · ') }, [playAct(x), openAct('album', x)]);
 // ---------- búsqueda, como la de Spotify: filtros, resultado principal, «Mostrar más» y búsquedas recientes ----------
@@ -2050,16 +2069,20 @@ try { recent = JSON.parse(localStorage.getItem('mono-sp-recent') || '[]').filter
 function saveRecent(list) { recent = list; try { localStorage.setItem('mono-sp-recent', JSON.stringify(list)); } catch {} }
 const rememberSearch = (q) => saveRecent([q, ...recent.filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, 8));
 const fold = (v) => (v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-function topResult(d, q) { // como Spotify: el artista si su nombre es justo lo buscado; si no, la primera canción
-  const a = d.artists[0];
-  if (a && fold(a.name) === fold(q)) return { kind: 'artist', x: a };
+function topResult(d, q) { // como Spotify: el artista si es lo que se está escribiendo («canser» → Canserbero); si no, la primera canción
+  const a = d.artists[0], n = fold(a?.name), w = fold(q);
+  if (a && (n === w || (w.length >= 4 && n.startsWith(w)))) return { kind: 'artist', x: a };
   if (d.tracks[0]) return { kind: 'track', x: d.tracks[0] };
   if (a) return { kind: 'artist', x: a };
   return d.albums[0] ? { kind: 'album', x: d.albums[0] } : d.playlists[0] ? { kind: 'playlist', x: d.playlists[0] } : null;
 }
-const songRow = (x) => { const r = trackRow(x, [playAct(x), queueAct(x)]); r.addEventListener('dblclick', playAct(x)[2]); return r; }; // doble clic: suena
+function songRow(x, i, list) { // doble clic: suena (y siguen las demás de la lista)
+  const play = list ? playFromAct(list, i) : playAct(x), r = trackRow(x, [play, queueAct(x)]);
+  r.addEventListener('dblclick', play[2]);
+  return r;
+}
 const artistRow = (x) => { const r = trackRow({ ...x, sub: T('Artista') }, [playAct(x), openAct('artist', x)]); r.classList.add('is-artist'); return r; };
-const playlistRow = (x) => trackRow({ ...x, sub: [x.owner, x.count != null && `${x.count} ${T('canciones')}`].filter(Boolean).join(' · ') }, [playAct(x), openAct('playlist', x)]);
+const playlistRow = (x) => trackRow({ ...x, sub: [x.owner, x.count != null && nSongs(x.count)].filter(Boolean).join(' · ') }, [playAct(x), openAct('playlist', x)]);
 const SEARCH_ROW = { track: songRow, artist: artistRow, album: (x) => albumRow(x), playlist: playlistRow };
 function topCard({ kind, x }) {
   const c = el('div', 'top-result' + (kind === 'artist' ? ' is-artist' : '')), play = el('button', 'top-play', '▶');
@@ -2112,13 +2135,14 @@ async function renderSearch(more = false) {
     else { rememberSearch(q); out.push(el('p', 'sec', 'Resultado principal'), topCard(top)); }
     for (const [k, label] of SEARCH_TABS.slice(1)) {
       const items = d[SEARCH_KEY[k]];
-      if (items.length) out.push(searchSection(label, k), ...items.slice(0, 4).map(SEARCH_ROW[k]));
+      const shown = items.slice(0, 4);
+      if (items.length) out.push(searchSection(label, k), ...shown.map((x, i) => SEARCH_ROW[k](x, i, shown)));
     }
   } else {
     const items = (more ? lib.page.items : []).concat(d[SEARCH_KEY[kind]]);
     lib.page = { items };
     if (items.length) rememberSearch(q);
-    out.push(...(items.length ? items.map(SEARCH_ROW[kind]) : [none]));
+    out.push(...(items.length ? items.map((x, i) => SEARCH_ROW[kind](x, i, items)) : [none]));
     if (d.more) {
       const b = el('button', 'btn more', 'Mostrar más'); b.type = 'button';
       b.addEventListener('click', () => { b.disabled = true; renderSearch(true); });
@@ -2140,13 +2164,22 @@ async function renderDetail() { // página de un artista, un álbum o una lista,
   const d = r.data, head = v.kind === 'artist' ? d.artist : v.kind === 'album' ? d.album : null;
   const all = el('button', 'btn primary', 'Reproducir todo'); all.type = 'button';
   all.addEventListener('click', async () => { if ((await command('sp_play', v.uri))?.ok) setStatus('Reproduciendo en Spotify', 'ok', true); });
-  const out = [back];
-  if (head) out.push(trackRow({ ...head, sub: v.kind === 'album' ? [head.artists, head.year].filter(Boolean).join(' · ') : T('Artista') }, []));
+  const out = [back], rows = v.kind === 'album' ? d.tracks : v.kind === 'playlist' ? d : [];
+  const mins = Math.round(rows.reduce((t, x) => t + (x.dur || 0), 0) / 60000);
+  if (head) out.push(trackRow({ ...head, artist_list: null, sub: v.kind === 'album'
+    ? [head.artists, head.year, nSongs(rows.length), mins && `${mins} min`].filter(Boolean).join(' · ') : T('Artista') }, []));
+  if (v.kind === 'artist') out.at(-1).classList.add('is-artist'); // foto redonda, como en el resto de la búsqueda
   out.push(all);
-  if (v.kind === 'artist') out.push(el('p', 'sec', 'Álbumes y sencillos'), ...(d.albums.length ? d.albums.map(albumRow) : [el('p', 'msg', 'Sin álbumes.')]));
-  else {
-    const rows = v.kind === 'album' ? d.tracks : d;
-    out.push(el('p', 'sec', 'Canciones'), ...(rows.length ? rows.map((x) => trackRow(x, [playInAct(x, v.uri), queueAct(x)])) : [el('p', 'msg', 'Sin canciones.')]));
+  if (v.kind === 'artist') {
+    const albums = d.albums.filter((x) => x.type === 'album'), singles = d.albums.filter((x) => x.type !== 'album');
+    if (d.top?.length) out.push(el('p', 'sec', 'Populares'), ...d.top.map((x, i) => songRow(x, i, d.top)));
+    if (albums.length) out.push(el('p', 'sec', 'Álbumes'), ...albums.map(albumRow));
+    if (singles.length) out.push(el('p', 'sec', 'Sencillos y EP'), ...singles.map(albumRow));
+    if (!d.top?.length && !d.albums.length) out.push(el('p', 'msg', 'Sin álbumes.'));
+  } else {
+    out.push(el('p', 'sec', 'Canciones'), ...(rows.length ? rows.map((x) => {
+      const row = trackRow(x, [playInAct(x, v.uri), queueAct(x)]); row.addEventListener('dblclick', playInAct(x, v.uri)[2]); return row;
+    }) : [el('p', 'msg', 'Sin canciones.')]));
   }
   $('libList').replaceChildren(...out);
   $('libList').scrollTop = 0;
@@ -2370,6 +2403,7 @@ function setLike(on) {
 async function refreshLike() {
   if (!lib.status?.connected) { $('tlike').hidden = true; return; }
   const r = await spGet('/sp/liked');
+  lib.nowId = r.ok ? r.data.id : null; markNowPlaying(); // la que suena, marcada en las listas
   $('tlike').hidden = !(r.ok && r.data.id);
   if (r.ok) setLike(r.data.liked);
 }

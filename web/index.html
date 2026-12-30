@@ -142,6 +142,11 @@
   .lib .btn.primary, .credits-tab .btn.primary, .ws-form .btn { background: var(--ink); color: var(--on-ink); border-color: var(--ink); height: 40px; padding: 0 16px; }
   .row .t b .e { display: inline-grid; place-items: center; width: 15px; height: 15px; margin-right: 5px; border-radius: 3px; background: var(--muted); color: var(--bg); font: 700 9px/1 inherit; font-style: normal; vertical-align: 1px; }
   .row .acts .dur { align-self: center; margin-right: 6px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .row .t .to-artist { display: inline; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+  .row .t .to-artist:hover, .row .t .to-artist:focus-visible { color: var(--ink); text-decoration: underline; }
+  .row .to-album { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 6px; line-height: 0; }
+  .row .to-album:hover img, .row .to-album:focus-visible img { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .row.now .t b { color: var(--ok); } /* la que está sonando en Spotify, como su verde */
   .row.is-artist img, .row.is-artist .ph { border-radius: 50%; } /* no «.round»: ya es la clase de los botones circulares */
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 4px 4px; }
   .chip { height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }

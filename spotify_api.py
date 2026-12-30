@@ -11,6 +11,7 @@ import os
 import re
 import secrets
 import threading
+from concurrent.futures import ThreadPoolExecutor
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
@@ -191,7 +192,7 @@ def api(method, path, body=None, retry=True):
             _access(force=True)
             return api(method, path, body, False)
         raise classify(e.code, e.read(), e.headers.get("Retry-After"))
-    except URLError:
+    except (URLError, TimeoutError):  # sin red, o Spotify tardó más de 10 s (antes salía «Error inesperado»)
         raise SpotifyError("net")
 
 
@@ -208,7 +209,9 @@ def track_view(t):
     return {"uri": t.get("uri"), "id": t.get("id"), "name": t.get("name"),
             "artists": ", ".join(a.get("name", "") for a in t.get("artists") or []) or (t.get("show") or {}).get("name", ""),
             "img": _img((t.get("album") or {}).get("images") or t.get("images")),
-            "album": (t.get("album") or {}).get("name"), "dur": t.get("duration_ms"), "explicit": bool(t.get("explicit"))}
+            "album": (t.get("album") or {}).get("name"), "dur": t.get("duration_ms"), "explicit": bool(t.get("explicit")),
+            "artist_list": [{"id": a.get("id"), "name": a.get("name")} for a in t.get("artists") or [] if a.get("id")],
+            "album_id": (t.get("album") or {}).get("id")}
 
 
 def queue():
@@ -272,11 +275,17 @@ def _pages(path, pages):
 
 
 def artist(aid):
-    """El artista y sus álbumes y sencillos. (Sus canciones más escuchadas ya no están para estas apps: 403 desde 2026.)"""
+    """El artista, sus canciones populares y su discografía. /top-tracks está cerrado para estas apps (403 desde 2026):
+    las populares salen de buscar artist:"Nombre", que Spotify ordena por relevancia, quedándose solo con las suyas."""
     if not ID.match(aid or ""):
         raise ValueError("id")
-    return {"artist": artist_view(api("GET", f"/artists/{aid}") or {}),
-            "albums": [album_view(a) for a in _pages(f"/artists/{aid}/albums?include_groups=album,single&limit=10", 3)]}
+    with ThreadPoolExecutor(2) as pool:  # la discografía (3 páginas) a la vez que el artista y sus populares
+        albums = pool.submit(_pages, f"/artists/{aid}/albums?include_groups=album,single&limit=10", 3)
+        a = artist_view(api("GET", f"/artists/{aid}") or {})
+        name = (a.get("name") or "").replace('"', "")
+        hits = ((api("GET", "/search?type=track&limit=10&q=" + quote(f'artist:"{name}"')) or {}).get("tracks") or {}).get("items") or [] if name else []
+        top = [track_view(t) for t in hits if t and any(x.get("id") == aid for x in t.get("artists") or [])]
+        return {"artist": a, "top": top, "albums": [album_view(x) for x in albums.result()]}
 
 
 def album(aid):
@@ -327,6 +336,14 @@ def play(uri, context=None):
     else:
         body = {"uris": [uri]} if uri.startswith("spotify:track:") else {"context_uri": uri}
     api("PUT", "/me/player/play", body)
+
+
+def play_tracks(uris, index=0):
+    """Varias canciones empezando por una (desde una búsqueda o las populares): como en Spotify, después sigue con las demás."""
+    if not (isinstance(uris, list) and 1 <= len(uris) <= 50 and all(isinstance(u, str) and URI.match(u) and u.startswith("spotify:track:") for u in uris)
+            and isinstance(index, int) and not isinstance(index, bool) and 0 <= index < len(uris)):
+        raise ValueError("uris")
+    api("PUT", "/me/player/play", {"uris": uris, "offset": {"position": index}})
 
 
 def enqueue(uri):

@@ -179,7 +179,7 @@ Estos funcionan aunque SIDE B no esté en primer plano:
 
 Se conecta desde la pestaña **Cola** del panel lateral, o al principio si eliges Spotify. Con la cuenta conectada tienes:
 - **Cola:** lo que suena y lo que viene. Si está vacía, SIDE B te dice por qué: suena una canción suelta, sin lista ni álbum.
-- **Buscar, como en Spotify:** resultados mientras escribes, con filtros Todo · Canciones · Artistas · Álbumes · Listas, un resultado principal, duración y etiqueta E de cada canción, «Mostrar más» de 10 en 10, doble clic para reproducir y búsquedas recientes. Abre un artista para ver su discografía, o un álbum o una lista para ver sus canciones.
+- **Buscar, como en Spotify:** resultados mientras escribes, con filtros Todo · Canciones · Artistas · Álbumes · Listas, un resultado principal, duración y etiqueta E de cada canción, «Mostrar más» de 10 en 10, doble clic para reproducir (y después siguen las demás de la lista, como en Spotify) y búsquedas recientes. El nombre de cada artista abre su página, con **Populares**, **Álbumes** y **Sencillos y EP**; la portada de una canción abre su álbum; la canción que suena en Spotify sale en verde.
 - **Listas:** tus listas y las que sigues; ábrelas para ver sus canciones.
 - **Reproducir y añadir a la cola** desde cualquier sitio. Una canción de un álbum o una lista suena dentro de ese álbum o lista, así que Spotify sabe qué sigue.
 - **«Me gusta»** de lo que suena, con el corazón de los controles.
