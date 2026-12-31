@@ -190,6 +190,33 @@ def set_autostart(on):
                 pass
 
 
+# Textos de la bandeja y de su aviso, en el orden de idiomas de la página (web/i18n.js). La página dice cuál eligió la persona.
+TRAY_LANGS = ("es", "en", "pt", "fr", "de", "it")
+TRAY = {
+    "show": ("Mostrar SIDE B", "Show SIDE B", "Mostrar SIDE B", "Afficher SIDE B", "SIDE B anzeigen", "Mostra SIDE B"),
+    "widget": ("Widget",) * 6,
+    "toggle": ("Reproducir / pausar   Ctrl+Alt+Espacio", "Play / pause   Ctrl+Alt+Space", "Tocar / pausar   Ctrl+Alt+Espaço",
+               "Lecture / pause   Ctrl+Alt+Espace", "Wiedergabe / Pause   Ctrl+Alt+Leertaste", "Riproduci / pausa   Ctrl+Alt+Spazio"),
+    "next": ("Siguiente   Ctrl+Alt+→", "Next   Ctrl+Alt+→", "Próxima   Ctrl+Alt+→", "Suivant   Ctrl+Alt+→", "Weiter   Ctrl+Alt+→", "Successivo   Ctrl+Alt+→"),
+    "prev": ("Anterior   Ctrl+Alt+←", "Previous   Ctrl+Alt+←", "Anterior   Ctrl+Alt+←", "Précédent   Ctrl+Alt+←", "Zurück   Ctrl+Alt+←", "Precedente   Ctrl+Alt+←"),
+    "autostart": ("Iniciar con Windows", "Start with Windows", "Iniciar com o Windows", "Lancer au démarrage de Windows",
+                  "Mit Windows starten", "Avvia con Windows"),
+    "quit": ("Salir", "Quit", "Sair", "Quitter", "Beenden", "Esci"),
+    "tip_title": ("SIDE B sigue abierto", "SIDE B is still running", "O SIDE B continua aberto", "SIDE B est toujours ouvert",
+                  "SIDE B läuft weiter", "SIDE B è ancora aperto"),
+    "tip": ("Está en la bandeja, junto al reloj. Para cerrarlo: clic derecho › Salir.",
+            "It's in the tray, by the clock. To quit: right-click › Quit.",
+            "Está na bandeja, ao lado do relógio. Para fechar: clique com o botão direito › Sair.",
+            "Il est dans la zone de notification, près de l’horloge. Pour le fermer : clic droit › Quitter.",
+            "Es ist im Infobereich neben der Uhr. Zum Beenden: Rechtsklick › Beenden.",
+            "È nell’area di notifica, accanto all’orologio. Per chiuderlo: clic destro › Esci."),
+}
+
+
+def tray_text(key, lang):
+    return TRAY[key][TRAY_LANGS.index(lang) if lang in TRAY_LANGS else 0]
+
+
 def load_cfg():
     try:
         with open(CFG, encoding="utf-8") as f:
@@ -242,6 +269,8 @@ class Api:
         self._quitting = False  # solo «Salir» de la bandeja cierra de verdad
         self._user_close = 0.0  # cuándo se pulsó la X o Alt+F4 (WM_SYSCOMMAND/SC_CLOSE)
         self._told_tray = False
+        self._lang = self._cfg.get("lang") if self._cfg.get("lang") in TRAY_LANGS else "es"  # el último que eligió en la página
+        self._tray_items = {}
         self._hwnd = 0
         threading.Thread(target=self._keep_on_desktop, daemon=True).start()
 
@@ -488,8 +517,7 @@ class Api:
                 self._told_tray = True
                 try:
                     from System.Windows.Forms import ToolTipIcon
-                    self._tray.ShowBalloonTip(5000, "SIDE B sigue abierto",
-                                              "Está en la bandeja, junto al reloj. Para cerrarlo: clic derecho › Salir.", ToolTipIcon.Info)
+                    self._tray.ShowBalloonTip(5000, tray_text("tip_title", self._lang), tray_text("tip", self._lang), ToolTipIcon.Info)
                 except Exception:
                     traceback.print_exc()
         threading.Thread(target=self._safe, args=(hide,), daemon=True).start()
@@ -555,24 +583,25 @@ class Api:
             tray.Icon, tray.Text, tray.Visible = Icon(ICON), "SIDE B", True
             menu = ContextMenuStrip()
 
-            def item(text, fn):
-                it = ToolStripMenuItem(text)
+            def item(key, fn):
+                it = ToolStripMenuItem(tray_text(key, self._lang))
                 it.Click += lambda *_: self._safe(fn)
                 menu.Items.Add(it)
+                self._tray_items[key] = it  # para cambiarle el texto si cambia el idioma
                 return it
 
-            item("Mostrar SIDE B", self.open_full)
-            item("Widget", self.open_widget)
+            item("show", self.open_full)
+            item("widget", self.open_widget)
             menu.Items.Add(ToolStripSeparator())
-            item("Reproducir / pausar   Ctrl+Alt+Espacio", lambda: self.media("toggle"))
-            item("Siguiente   Ctrl+Alt+→", lambda: self.media("next"))
-            item("Anterior   Ctrl+Alt+←", lambda: self.media("prev"))
+            item("toggle", lambda: self.media("toggle"))
+            item("next", lambda: self.media("next"))
+            item("prev", lambda: self.media("prev"))
             menu.Items.Add(ToolStripSeparator())
-            auto = item("Iniciar con Windows", lambda: None)
+            auto = item("autostart", lambda: None)
             auto.CheckOnClick, auto.Checked = True, autostart_enabled()
             auto.CheckedChanged += lambda *_: self._safe(lambda: set_autostart(auto.Checked))
             menu.Items.Add(ToolStripSeparator())
-            item("Salir", self.quit)
+            item("quit", self.quit)
             tray.ContextMenuStrip = menu
             tray.DoubleClick += lambda *_: self._safe(self.open_full)
             self._tray = tray
@@ -582,6 +611,26 @@ class Api:
         t.SetApartmentState(ApartmentState.STA)
         t.IsBackground = True
         t.Start()
+
+    def set_lang(self, code):
+        """La página avisa del idioma elegido: el menú de la bandeja y su aviso lo siguen, y se recuerda para el próximo arranque."""
+        if code not in TRAY_LANGS or code == self._lang:
+            return
+        self._lang = self._cfg["lang"] = code
+        save_cfg(self._cfg)
+        menu = getattr(getattr(self, "_tray", None), "ContextMenuStrip", None)
+        def relabel():
+            for k, it in self._tray_items.items():
+                it.Text = tray_text(k, code)
+            log(f"[bandeja] idioma {code}: «{self._tray_items['quit'].Text}»" if self._tray_items else f"[bandeja] idioma {code}")
+        try:
+            if menu is not None and menu.IsHandleCreated:  # el menú vive en su propio hilo: cambiarlo desde ese hilo
+                from System import Action
+                menu.BeginInvoke(Action(relabel))
+            else:
+                relabel()  # aún no se ha mostrado nunca: no hay ventana que proteger
+        except Exception:
+            traceback.print_exc()
 
     def stop_tray(self):
         tray = getattr(self, "_tray", None)

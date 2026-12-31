@@ -2474,7 +2474,7 @@ async function init() {
   setTimeout(() => section.classList.add('ui-in'), 4000); // red de seguridad: la interfaz nunca se queda oculta
   // botones de la app de escritorio (pywebview inyecta window.pywebview al estar lista)
   const showDesktop = () => document.querySelectorAll('.desktop-only').forEach((b) => { b.hidden = false; });
-  const onDesktop = () => { showDesktop(); if (isWidget) applyWidgetSize(); };
+  const onDesktop = () => { showDesktop(); if (isWidget) applyWidgetSize(); desktop().set_lang?.(lang); }; // la bandeja, en el idioma de la página
   if (desktop()) onDesktop(); else on(window, 'pywebviewready', onDesktop);
   updateMini(); on(window, 'resize', updateMini);
   if (isWidget) bindResizeGrip($('wgrip'));
@@ -2498,7 +2498,7 @@ async function init() {
   document.querySelectorAll('.lang-btn[data-lang]').forEach((b) => on(b, 'click', () => {
     const was = lang;
     if (was !== 'es') { setLang(b.dataset.lang); return location.reload(); }
-    setLang(b.dataset.lang);
+    setLang(b.dataset.lang); desktop()?.set_lang?.(lang); // primer arranque sin recargar: avisar a la bandeja aquí
     $('langDlg').close();
     if (pendingAsk) setTimeout(() => askSpotify(pendingAsk), 300);
   }));

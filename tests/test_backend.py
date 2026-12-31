@@ -421,6 +421,19 @@ class UnaSolaInstancia(unittest.TestCase):
             ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(h))
 
 
+class BandejaEnSeisIdiomas(unittest.TestCase):
+    def test_cada_texto_en_los_seis_idiomas(self):
+        import app
+        self.assertEqual(app.TRAY_LANGS, ("es", "en", "pt", "fr", "de", "it"))  # el mismo orden que la página (i18n.js)
+        for key, texts in app.TRAY.items():
+            self.assertEqual(len(texts), 6, key)
+            self.assertTrue(all(isinstance(t, str) and t.strip() for t in texts), key)
+        self.assertEqual(app.tray_text("quit", "en"), "Quit")
+        self.assertEqual(app.tray_text("quit", "de"), "Beenden")
+        self.assertEqual(app.tray_text("quit", "xx"), "Salir")  # idioma desconocido: español
+        self.assertIn("Ctrl+Alt+Space", app.tray_text("toggle", "en"))  # los atajos se nombran como en cada teclado
+
+
 class Migracion(unittest.TestCase):
     """De Lado B a SIDE B, con carpetas temporales: nunca toca tus datos ni el registro."""
 
