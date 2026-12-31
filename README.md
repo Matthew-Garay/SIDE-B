@@ -1,10 +1,18 @@
-<p align="center"><img src="docs/logo.png" alt="Logo de SIDE B: un CD plateado con reflejos de arcoíris" width="120"></p>
+<div align="center">
+
+<img src="docs/logo.png" alt="Logo de SIDE B" width="120">
 
 # SIDE B
 
-Lo que suena en Spotify, YouTube Music o tu app de música favorita, convertido en un disco 3D que gira en tu escritorio de Windows: CD, cassette o tocadiscos, con la letra en karaoke y un espectro que se mueve con la música.
+**Lo que suena en Spotify, YouTube Music o tu app de música favorita, convertido en un disco 3D que gira en tu escritorio de Windows.**
 
-Software libre con licencia [MIT](LICENSE) · [Descargar](https://github.com/Matthew-Garay/SIDE-B/releases/latest) · [Reportar un problema](https://github.com/Matthew-Garay/SIDE-B/issues/new/choose) · **[Read in English](README.en.md)**
+CD, cassette o tocadiscos &nbsp;·&nbsp; Letra en karaoke &nbsp;·&nbsp; Seis idiomas &nbsp;·&nbsp; Licencia MIT
+
+[Descargar](https://github.com/Matthew-Garay/SIDE-B/releases/latest) · [Reportar un problema](https://github.com/Matthew-Garay/SIDE-B/issues/new/choose) · [English](README.en.md)
+
+</div>
+
+<br>
 
 ![SIDE B con un CD saliendo de su estuche, la letra sincronizada a la derecha y los controles abajo](docs/capturas/principal.png)
 
@@ -34,6 +42,23 @@ Para quitarlo: **Configuración › Aplicaciones › SIDE B › Desinstalar**. T
 **¿Venías de «Lado B»?** Es la misma app con su nombre definitivo. Instala SIDE B encima: al abrirlo trae tu historial, tus portadas, tu sesión de Spotify y tus ajustes de `%APPDATA%\LadoB`, mueve las tarjetas guardadas a `Imágenes\SIDE B` y actualiza el inicio con Windows.
 
 Funciona en Windows 10 y 11 de 64 bits. En Windows 10 necesitas [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/), que suele venir instalado. Si prefieres no instalar nada, en Releases también está **`SideB.exe`** suelto: se abre con doble clic.
+
+## Requisitos
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="56"><img src="assets/requirements/windows.svg" alt="" width="40" height="40"></td>
+    <td valign="top"><b>Windows 10 u 11 de 64 bits</b><br><sub>Se instala solo para tu usuario, sin permisos de administrador.</sub></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="56"><img src="assets/requirements/navegador.svg" alt="" width="40" height="40"></td>
+    <td valign="top"><b>WebView2</b><br><sub>Viene con Windows 11 y suele estar en Windows 10.</sub></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="56"><img src="assets/requirements/network.svg" alt="" width="40" height="40"></td>
+    <td valign="top"><b>Conexión a internet</b><br><sub>Para las letras, las portadas y Spotify.</sub></td>
+  </tr>
+</table>
 
 ## La primera vez
 
@@ -286,3 +311,22 @@ La tipografía es [Schibsted Grotesk](https://github.com/schibsted/schibsted-gro
 ## Licencia
 
 [MIT](LICENSE): puedes usarlo, cambiarlo y compartirlo, también con fines comerciales, si mantienes el aviso de copyright. Las licencias de las bibliotecas incluidas están en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) y en `licenses/`.
+
+## Contacto
+
+<div align="center">
+
+<a href="https://matthew-garay.github.io/SIDE-B/" title="Página de SIDE B"><img src="assets/contact/web.svg" alt="Página de SIDE B" width="52" height="52"></a>&nbsp;&nbsp;&nbsp;&nbsp;<a href="https://github.com/Matthew-Garay" title="GitHub"><img src="assets/contact/github.svg" alt="GitHub" width="52" height="52"></a>&nbsp;&nbsp;&nbsp;&nbsp;<a href="https://www.linkedin.com/in/matthewgarayperez/" title="LinkedIn"><img src="assets/contact/linkedin.svg" alt="LinkedIn" width="52" height="52"></a>&nbsp;&nbsp;&nbsp;&nbsp;<a href="mailto:1911.garay.perez@gmail.com" title="Gmail"><img src="assets/contact/gmail.svg" alt="Gmail" width="52" height="52"></a>
+
+</div>
+
+<br>
+
+---
+
+<div align="center">
+
+<sub><b>SIDE B</b> &nbsp;·&nbsp; <a href="LICENSE">Licencia MIT</a></sub><br>
+<sub>Creado por Matthew Garay.</sub>
+
+</div>

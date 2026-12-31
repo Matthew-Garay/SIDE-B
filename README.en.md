@@ -1,12 +1,20 @@
-<p align="center"><img src="docs/logo.png" alt="SIDE B logo: a silver CD with rainbow reflections" width="120"></p>
+<div align="center">
+
+<img src="docs/logo.png" alt="Logo de SIDE B" width="120">
 
 # SIDE B
 
-Whatever is playing on Spotify, YouTube Music or your favorite music app, turned into a 3D record spinning on your Windows desktop: CD, cassette or turntable, with karaoke-style lyrics and a spectrum that moves with the music.
+**Whatever is playing on Spotify, YouTube Music or your favorite music app, turned into a 3D record spinning on your Windows desktop.**
 
-Free software under the [MIT](LICENSE) license · [Download](https://github.com/Matthew-Garay/SIDE-B/releases/latest) · [Report a problem](https://github.com/Matthew-Garay/SIDE-B/issues/new/choose) · **[Leer en español](README.md)**
+CD, cassette or turntable &nbsp;·&nbsp; Karaoke-style lyrics &nbsp;·&nbsp; Six languages &nbsp;·&nbsp; MIT License
 
-The screenshots show the app in Spanish. SIDE B also speaks English, Portuguese, French, German and Italian: it asks the first time you open it.
+[Download](https://github.com/Matthew-Garay/SIDE-B/releases/latest) · [Report a problem](https://github.com/Matthew-Garay/SIDE-B/issues/new/choose) · [Español](README.md)
+
+</div>
+
+<br>
+
+The screenshots show the app in Spanish. It asks for your language the first time you open it.
 
 ![SIDE B with a CD sliding out of its case, synced lyrics on the right and the controls below](docs/capturas/principal.png)
 
@@ -36,6 +44,23 @@ To remove it: **Settings › Apps › SIDE B › Uninstall**. Your history stays
 **Coming from "Lado B"?** It's the same app under its final name. Install SIDE B over it: when it opens, it brings over your history, covers, Spotify session and settings from `%APPDATA%\LadoB`, moves your saved cards to `Pictures\SIDE B` and updates the start-with-Windows entry.
 
 Works on 64-bit Windows 10 and 11. Windows 10 needs [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/), which is usually already installed. If you'd rather not install anything, each release also has a standalone **`SideB.exe`** that opens with a double click.
+
+## Requirements
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="56"><img src="assets/requirements/windows.svg" alt="" width="40" height="40"></td>
+    <td valign="top"><b>64-bit Windows 10 or 11</b><br><sub>Installs for your user only, no administrator rights.</sub></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="56"><img src="assets/requirements/navegador.svg" alt="" width="40" height="40"></td>
+    <td valign="top"><b>WebView2</b><br><sub>Included in Windows 11 and usually present in Windows 10.</sub></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="56"><img src="assets/requirements/network.svg" alt="" width="40" height="40"></td>
+    <td valign="top"><b>Internet connection</b><br><sub>For lyrics, covers and Spotify.</sub></td>
+  </tr>
+</table>
 
 ## First run
 
@@ -218,3 +243,22 @@ SIDE B is an independent project: it is not affiliated with, sponsored or endors
 ## License
 
 [MIT](LICENSE): you can use, change and share it, commercially too, as long as you keep the copyright notice. Bundled libraries' licenses are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and `licenses/`.
+
+## Contact
+
+<div align="center">
+
+<a href="https://matthew-garay.github.io/SIDE-B/" title="SIDE B website"><img src="assets/contact/web.svg" alt="SIDE B website" width="52" height="52"></a>&nbsp;&nbsp;&nbsp;&nbsp;<a href="https://github.com/Matthew-Garay" title="GitHub"><img src="assets/contact/github.svg" alt="GitHub" width="52" height="52"></a>&nbsp;&nbsp;&nbsp;&nbsp;<a href="https://www.linkedin.com/in/matthewgarayperez/" title="LinkedIn"><img src="assets/contact/linkedin.svg" alt="LinkedIn" width="52" height="52"></a>&nbsp;&nbsp;&nbsp;&nbsp;<a href="mailto:1911.garay.perez@gmail.com" title="Gmail"><img src="assets/contact/gmail.svg" alt="Gmail" width="52" height="52"></a>
+
+</div>
+
+<br>
+
+---
+
+<div align="center">
+
+<sub><b>SIDE B</b> &nbsp;·&nbsp; <a href="LICENSE">MIT License</a></sub><br>
+<sub>Created by Matthew Garay.</sub>
+
+</div>
