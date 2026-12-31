@@ -1774,7 +1774,7 @@ function bindInput() {
   document.querySelectorAll('.ptabs [role=tab]').forEach((b) => on(b, 'click', () => setTab(b.dataset.tab)));
   const runSearch = () => { clearTimeout(lib.timer); lib.q = $('libQ').value.trim(); lib.view = null; renderLib(); };
   on($('libQ'), 'input', () => { clearTimeout(lib.timer); lib.timer = setTimeout(runSearch, 300); }); // mientras escribes, como Spotify
-  on($('libQ'), 'keydown', (e) => { if (e.key === 'Enter') runSearch(); });
+  on($('libQ'), 'keydown', (e) => { if (e.key === 'Enter') { runSearch(); keepSearch(); } }); // Enter = «esta búsqueda me sirve»
   on($('tlike'), 'click', toggleLike);
   on(glCanvas, 'dblclick', (e) => { // doble clic en el disco del centro: ver la portada en grande
     const h = hitIndex(e);
@@ -2022,7 +2022,7 @@ function setTab(tab) {
 const libBox = () => ($('spDlg').open ? $('spBody') : $('libList')); // el asistente sirve en el panel y en el diálogo de inicio
 const libMsg = (text) => libBox().replaceChildren(el('p', 'msg', text));
 const nSongs = (n) => `${n} ${T(n === 1 ? 'canción' : 'canciones')}`;
-const openView = (kind, id) => { lib.view = { kind, id, uri: `spotify:${kind}:${id}`, back: lib.view }; renderLib(); };
+const openView = (kind, id) => { keepSearch(); lib.view = { kind, id, uri: `spotify:${kind}:${id}`, back: lib.view }; renderLib(); };
 function trackRow(x, acts) {
   const r = el('div', 'row' + (x.id && x.id === lib.nowId ? ' now' : '')), t = el('div', 't'), a = el('div', 'acts');
   if (x.id) r.dataset.id = x.id;
@@ -2051,15 +2051,18 @@ function trackRow(x, acts) {
   return r;
 }
 function markNowPlaying() { document.querySelectorAll('#libList .row[data-id]').forEach((row) => row.classList.toggle('now', row.dataset.id === lib.nowId)); }
-const playAct = (x) => ['▶', 'Reproducir', async () => { if ((await command('sp_play', x.uri))?.ok) setStatus('Reproduciendo en Spotify', 'ok', true); }];
-const queueAct = (x) => ['+', 'Añadir a la cola', async () => { if ((await command('sp_queue', x.uri))?.ok) setStatus('Añadida a la cola', 'ok', true); }];
+// la búsqueda pasa a «recientes» cuando se usa un resultado (abrir, reproducir, añadir) o con Enter; mientras se teclea, no
+const keepSearch = () => { if (lib.tab === 'search' && lib.q) rememberSearch(lib.q); };
+const playAct = (x) => ['▶', 'Reproducir', async () => { keepSearch(); if ((await command('sp_play', x.uri))?.ok) setStatus('Reproduciendo en Spotify', 'ok', true); }];
+const queueAct = (x) => ['+', 'Añadir a la cola', async () => { keepSearch(); if ((await command('sp_queue', x.uri))?.ok) setStatus('Añadida a la cola', 'ok', true); }];
 // dentro de un álbum o una lista la canción suena en su contexto: Spotify sabe qué sigue y la cola no queda vacía
 const playInAct = (x, ctx) => ['▶', 'Reproducir', async () => { if ((await command('sp_play', [x.uri, ctx]))?.ok) setStatus('Reproduciendo en Spotify', 'ok', true); }];
 // desde una lista (búsqueda, populares) suena esa y después siguen las demás, como en Spotify
 const playFromAct = (list, i) => ['▶', 'Reproducir', async () => {
+  keepSearch();
   if ((await command('sp_play', { uris: list.map((t) => t.uri), index: i }))?.ok) setStatus('Reproduciendo en Spotify', 'ok', true);
 }];
-const openAct = (kind, x) => ['›', 'Abrir', () => { lib.view = { kind, id: x.id || x.uri.split(':').pop(), uri: x.uri, back: lib.view }; renderLib(); }];
+const openAct = (kind, x) => ['›', 'Abrir', () => { keepSearch(); lib.view = { kind, id: x.id || x.uri.split(':').pop(), uri: x.uri, back: lib.view }; renderLib(); }];
 const albumRow = (x) => trackRow({ ...x, sub: [x.artists, x.year].filter(Boolean).join(' · ') }, [playAct(x), openAct('album', x)]);
 // ---------- búsqueda, como la de Spotify: filtros, resultado principal, «Mostrar más» y búsquedas recientes ----------
 const SEARCH_TABS = [['all', 'Todo'], ['track', 'Canciones'], ['artist', 'Artistas'], ['album', 'Álbumes'], ['playlist', 'Listas']];
@@ -2091,7 +2094,12 @@ function topCard({ kind, x }) {
   play.addEventListener('click', (e) => { e.stopPropagation(); playAct(x)[2](); });
   c.append(thumb(x.img), el('b', null, x.name), el('span', null, sub), play);
   if (kind === 'track') c.addEventListener('dblclick', playAct(x)[2]);
-  else { c.classList.add('open'); c.tabIndex = 0; c.addEventListener('click', openAct(kind, x)[2]); }
+  else {
+    const open = openAct(kind, x)[2];
+    c.classList.add('open'); c.tabIndex = 0; c.setAttribute('role', 'button'); c.setAttribute('aria-label', `${T('Abrir')}: ${x.name}`);
+    c.addEventListener('click', open);
+    c.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === c) { e.preventDefault(); open(); } }); // como un botón
+  }
   return c;
 }
 function searchSection(label, kind) { // «Canciones · Ver todas» lleva al filtro de ese tipo
@@ -2132,7 +2140,7 @@ async function renderSearch(more = false) {
   if (kind === 'all') {
     const top = topResult(d, q);
     if (!top) out.push(none);
-    else { rememberSearch(q); out.push(el('p', 'sec', 'Resultado principal'), topCard(top)); }
+    else out.push(el('p', 'sec', 'Resultado principal'), topCard(top));
     for (const [k, label] of SEARCH_TABS.slice(1)) {
       const items = d[SEARCH_KEY[k]];
       const shown = items.slice(0, 4);
@@ -2141,7 +2149,6 @@ async function renderSearch(more = false) {
   } else {
     const items = (more ? lib.page.items : []).concat(d[SEARCH_KEY[kind]]);
     lib.page = { items };
-    if (items.length) rememberSearch(q);
     out.push(...(items.length ? items.map((x, i) => SEARCH_ROW[kind](x, i, items)) : [none]));
     if (d.more) {
       const b = el('button', 'btn more', 'Mostrar más'); b.type = 'button';

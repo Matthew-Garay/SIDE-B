@@ -283,6 +283,7 @@ def audio_worker():
     import pyaudiowpatch as pyaudio
 
     while True:
+        p = stream = None
         try:
             p = pyaudio.PyAudio()
             wasapi = p.get_host_api_info_by_type(pyaudio.paWASAPI)
@@ -308,7 +309,13 @@ def audio_worker():
                                  bass=round(float(bands[:6].mean()), 3), level=round(rms, 4), t=time.time())
         except Exception as e:  # dispositivo cambiado / desconectado: reintentar
             print(f"[audio] {e!r}; reintento en 2 s")
-            time.sleep(2)
+        finally:  # cerrar lo de este intento: si no, cada reintento dejaba un PortAudio abierto (memoria y recursos)
+            for close in (getattr(stream, "close", None), getattr(p, "terminate", None)):
+                try:
+                    close and close()
+                except Exception:
+                    pass
+        time.sleep(2)
 
 
 # ---------- canción actual (Windows Media Session) ----------

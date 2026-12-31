@@ -358,6 +358,36 @@ class PaqueteRainmeter(unittest.TestCase):
         self.assertIn("Skins/SideB/SideB.ini", z.namelist())
 
 
+class AudioReintentos(unittest.TestCase):
+    def test_cierra_el_motor_de_audio_antes_de_reintentar(self):
+        """Con la tarjeta de sonido fallando, cada reintento creaba un PyAudio nuevo sin cerrar el anterior."""
+        from unittest import mock
+        made = []
+
+        class Stream:
+            closed = False
+            def read(self, *a, **k): raise OSError(-9999, "Unanticipated host error")
+            def close(self): self.closed = True
+
+        class PA:
+            def __init__(self): self.stream, self.ended = Stream(), False; made.append(self)
+            def get_host_api_info_by_type(self, _): return {"defaultOutputDevice": 0}
+            def get_device_info_by_index(self, _): return {"isLoopbackDevice": True, "name": "x", "defaultSampleRate": 48000, "maxInputChannels": 2, "index": 0}
+            def open(self, **k): return self.stream
+            def terminate(self): self.ended = True
+
+        fake = type(sys)("pyaudiowpatch"); fake.PyAudio, fake.paWASAPI, fake.paFloat32 = PA, 13, 1
+        naps = iter(range(2))
+        def nap(_):
+            if next(naps, None) is None:
+                raise KeyboardInterrupt  # cortar el bucle infinito tras dos reintentos
+        with mock.patch.dict(sys.modules, {"pyaudiowpatch": fake}), mock.patch.object(server.time, "sleep", nap):
+            with self.assertRaises(KeyboardInterrupt):
+                server.audio_worker()
+        self.assertGreaterEqual(len(made), 2)
+        self.assertTrue(all(pa.ended and pa.stream.closed for pa in made[:-1]), "cada intento fallido debe cerrar su stream y su PyAudio")
+
+
 class AhoraSuena(unittest.TestCase):
     """/now: la canción actual en una sola respuesta, para widgets de Rainmeter y similares."""
     T = {"id": "a", "title": "Canción", "artist": "X", "album": "Y", "app": "Spotify", "playing": True,
