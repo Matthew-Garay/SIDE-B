@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { coverPalette } from './color.js';
+import { coverPalette, palette } from './color.js';
 import { discCursor } from './cursor.js';
 import { wordTimes, stripTags } from './karaoke.js';
 import { lang, setLang, langChosen, locale, T } from './i18n.js';
@@ -111,27 +111,10 @@ function coverColor(url) {
     c.width = c.height = S;
     const g = c.getContext('2d', { willReadFrequently: true });
     g.drawImage(img, 0, 0, S, S);
-    const px = g.getImageData(0, 0, S, S).data, bins = Array.from({ length: 12 }, () => ({ w: 0, h: 0, s: 0 }));
-    for (let i = 0; i < px.length; i += 4) {
-      const [h, s, l] = rgbToHsl(px[i], px[i + 1], px[i + 2]);
-      const w = s * (1 - Math.abs(l - 0.5) * 1.6);
-      if (w <= 0) continue;
-      const b = bins[Math.floor(h / 30) % 12];
-      b.w += w; b.h += h * w; b.s += s * w;
-    }
-    const best = bins.reduce((a, b) => (b.w > a.w ? b : a));
-    return best.w > 3 ? [Math.round(best.h / best.w), best.s / best.w] : [220, 0.05]; // portada gris: neutro
+    return palette(g.getImageData(0, 0, S, S).data).hs; // portada gris: neutro
   })());
   if (colorCache.size > 60) colorCache.delete(colorCache.keys().next().value); // sesiones largas: no crecer sin fin
   return colorCache.get(url);
-}
-function rgbToHsl(r, g, b) {
-  r /= 255; g /= 255; b /= 255;
-  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
-  if (!d) return [0, 0, l];
-  const s = d / (1 - Math.abs(2 * l - 1));
-  const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return [(h * 60 + 360) % 360, s, l];
 }
 function updateCoverTheme(url) {
   if (!url || url === coverUrl) return;
@@ -461,7 +444,9 @@ const mats = renderer ? {
     normalMap: maps.back, normalScale: new THREE.Vector2(0.35, 0.35),
   }),
   vinylEdge: new THREE.MeshPhysicalMaterial({ color: 0x0c0c0e, roughness: 0.4, side: THREE.DoubleSide }),
-  shell: new THREE.MeshPhysicalMaterial({ color: 0x18181b, roughness: 0.42, metalness: 0.1, clearcoat: 0.6 }),
+  // cassette de plástico transparente ahumado: se ve lo que hay detrás y las bobinas destacan
+  shell: new THREE.MeshPhysicalMaterial({ color: 0xaab6c2, roughness: 0.1, clearcoat: 1, transparent: true, opacity: 0.3, depthWrite: false }),
+  tapeWindow: new THREE.MeshPhysicalMaterial({ color: 0x20262c, roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.35, depthWrite: false }),
   window: new THREE.MeshPhysicalMaterial({ color: 0x050506, roughness: 0.15, clearcoat: 1 }),
   head: new THREE.MeshPhysicalMaterial({ color: 0x2a2a2e, roughness: 0.6 }),
   reel: new THREE.MeshPhysicalMaterial({ color: 0xf4f4f4, roughness: 0.5, side: THREE.DoubleSide }),
@@ -544,7 +529,8 @@ function buildDiscs() {
     group.rotation.order = 'YZX'; // inclinación y alabeo después del giro base
     group.add(flip); flip.add(spin); parent.add(group);
     const art = (o) => new THREE.MeshPhysicalMaterial({ map: blank, ...o });
-    const front = art({ roughness: 0.42, metalness: 0.48, clearcoat: 0.8, normalMap: maps.grain, normalScale: new THREE.Vector2(0.3, 0.3) });
+    const front = art({ roughness: 0.5, metalness: 0.12, clearcoat: 0.5, normalMap: maps.grain, normalScale: new THREE.Vector2(0.15, 0.15) }); // serigrafía: tinta mate
+    const vin = [mats.vinyl.clone(), mats.wax.clone(), mats.vinylEdge.clone()]; // vinilo, cera y canto: cada disco con el color de su portada
     const label = art({ roughness: 0.6, clearcoat: 0.2 }), tapeLabel = art({ roughness: 0.55, clearcoat: 0.3 });
     const sideB = art({ roughness: 0.7, clearcoat: 0.15 }); // etiqueta del lado B (vinilo, cassette, pegatina del tocadiscos)
     const print = new THREE.MeshBasicMaterial({ map: clearTex, transparent: true, depthWrite: false, opacity: 0.85 }); // texto impreso del CD
@@ -561,18 +547,18 @@ function buildDiscs() {
     const forms = {
       cd: form(spin, [[geo.front, front, 1], [geo.cdRim, mats.back], [geo.cdInner, mats.back], [geo.back, mats.back, 1], [geo.cdPrint, print], [geo.edge, mats.edge, 1],
         [geo.frost, mats.frost], [geo.matrix, mats.matrix], [geo.clear, mats.clear]]),
-      vinyl: form(spin, [[geo.vFront, mats.vinyl, 1], [geo.vBack, mats.vinyl, 1], [geo.vEdge, mats.vinylEdge, 1], [geo.vDust, mats.dust],
-        [geo.vGloss, mats.wax], [geo.vLabelF, label], [geo.vLabelB, sideB]]),
-      cassette: form(flip, [[geo.cBody, mats.shell, 1], [geo.cLabel, tapeLabel], [geo.cFrame, mats.head], [geo.cWindow, mats.window],
-        [geo.cHead, mats.head], [geo.cScrews, mats.chrome], [geo.cDark, mats.window], [geo.cBackLabel, sideB], [geo.cTapeRun, mats.tape]]),
+      vinyl: form(spin, [[geo.vFront, vin[0], 1], [geo.vBack, vin[0], 1], [geo.vEdge, vin[2], 1], [geo.vDust, mats.dust],
+        [geo.vGloss, vin[1]], [geo.vLabelF, label], [geo.vLabelB, sideB]]),
+      cassette: form(flip, [[geo.cBody, mats.shell, 1], [geo.cLabel, tapeLabel], [geo.cFrame, mats.head], [geo.cWindow, mats.tapeWindow],
+        [geo.cHead, mats.tapeWindow], [geo.cScrews, mats.chrome], [geo.cDark, mats.window], [geo.cBackLabel, sideB], [geo.cTapeRun, mats.tape]]),
     };
     // tocadiscos: base fija, plato con vinilo que gira y brazo que se posa según el progreso
     const tt = form(flip, [[geo.tPlinth, mats.plinth, 1], [geo.tPlatter, mats.platter, 1], [geo.tKnob, mats.chrome],
       [geo.tFeet, mats.head], [geo.tSticker, sideB], [geo.tDeck, mats.chrome], [geo.tSlot, mats.window], [geo.tLed, mats.led]]);
     tt.scale.setScalar(TT_SCALE);
     const ringMat = new THREE.MeshBasicMaterial({ map: clearTex, transparent: true, depthWrite: false });
-    const ttSpin = form(tt, [[geo.vFront, mats.vinyl, 1], [geo.vBack, mats.vinyl], [geo.vEdge, mats.vinylEdge], [geo.vDust, mats.dust],
-      [geo.vGloss, mats.wax], [geo.vLabelF, label], [geo.vLabelRing, ringMat], [geo.tSpindle, mats.chrome]]);
+    const ttSpin = form(tt, [[geo.vFront, vin[0], 1], [geo.vBack, vin[0]], [geo.vEdge, vin[2]], [geo.vDust, mats.dust],
+      [geo.vGloss, vin[1]], [geo.vLabelF, label], [geo.vLabelRing, ringMat], [geo.tSpindle, mats.chrome]]);
     ttSpin.scale.setScalar(0.8);
     ttSpin.position.z = 0.007;
     const sheen = new THREE.Mesh(geo.vSheen, mats.sheen), ttSheen = new THREE.Mesh(geo.vSheen, mats.sheen); // no giran con el disco
@@ -602,7 +588,7 @@ function buildDiscs() {
     });
     const leads = [0, 1].map(() => { const l = new THREE.Mesh(geo.cLead, mats.tape); forms.cassette.add(l); return l; });
     const p = targetPose(i, isMobile);
-    discs.push({ group, flip, spin, forms, reels, tapes, leads, ttSpin, arm, ttBtns, sheen, ttSheen, caseT: null, dropT0: 0, armAngle: TT_REST, spinRate: 0, insertT: null, artMats: [front, label, tapeLabel], backMats: [sideB, print, ringMat], cur: { ...p }, flipAngle: 0, flipVel: 0, flipTarget: 0, released: -1e9 });
+    discs.push({ group, flip, spin, forms, reels, tapes, leads, ttSpin, arm, ttBtns, sheen, ttSheen, caseT: null, dropT0: 0, armAngle: TT_REST, spinRate: 0, insertT: null, artMats: [front, label, tapeLabel], vin, backMats: [sideB, print, ringMat], cur: { ...p }, flipAngle: 0, flipVel: 0, flipTarget: 0, released: -1e9 });
   }
   const mesh = (g, m) => new THREE.Mesh(g, m);
   const tray = new THREE.Group(); tray.add(mesh(geo.dvdTray, mats.platter), mesh(geo.dvdWell, mats.window), mesh(geo.dvdLip, mats.plinth));
@@ -633,6 +619,11 @@ function buildDiscs() {
   lid.position.set(-1.1, 0, 0.035); lid.add(mesh(geo.caseLid, mats.caseClear), booklet);
   devices.jewel.add(mesh(geo.caseTray, mats.caseTray), mesh(geo.caseSpine, mats.caseTray), lid);
   devices.jewel.visible = false;
+  // funda del vinilo (tocadiscos): cartón con la portada delante; el disco sale de ella hacia el plato
+  const card = new THREE.MeshStandardMaterial({ color: 0xe6dfd0, roughness: 0.9 });
+  devices.sleeveCover = new THREE.MeshStandardMaterial({ map: blank, roughness: 0.65 });
+  devices.sleeve = mesh(new THREE.BoxGeometry(1.72, 1.72, 0.03), [card, card, card, card, devices.sleeveCover, card]);
+  devices.sleeve.visible = false;
   Object.assign(devices, { tray, door, arm, lid, booklet });
   applyFormat();
 }
@@ -757,6 +748,9 @@ function updateButtons() { // se hunden al pulsar y se quedan abajo si están "e
 
 // Aparatos: un solo reproductor de DVD y una sola pletina, que se colocan en el disco del centro.
 const CASE_OPEN = 0.5; // s: el estuche se abre antes de que el CD caiga en la bandeja
+const SLEEVE = 1.0, SLEEVE_X = -1.75, SLEEVE_Z = 1.6; // s y posición: la funda llega y el vinilo sale de ella antes de caer al plato
+const leadTime = () => (format === 'cd' ? CASE_OPEN : format === 'turntable' ? SLEEVE : 0);
+const sleeveSlide = (d) => (format === 'turntable' && d.caseT != null ? smooth(clamp((clock.t - d.caseT - 0.3) / 0.7, 0, 1)) : 1);
 const devices = { cd: new THREE.Group(), cassette: new THREE.Group(), vinyl: new THREE.Group(), jewel: new THREE.Group(), lid: null, booklet: null, shadow: null, tray: null, door: null, arm: null, armAngle: TT_REST, host: -1, t: 0 };
 const SHADOW = { cd: [3.3, 3.5, 0], vinyl: [4.4, 3.4, 0.45], cassette: [3, 2.6, 0], turntable: [2.6, 2, 0.24] }; // ancho, alto, desplazamiento
 function shadowTexture() { // sombra difusa barata (sin shadow maps): la silueta del aparato, muy difuminada
@@ -768,7 +762,7 @@ function shadowTexture() { // sombra difusa barata (sin shadow maps): la silueta
 const smooth = (x) => x * x * (3 - 2 * x);
 function updateDevices(dt) {
   const hi = targetIndex(), d = discs[hi];
-  if (devices.host !== hi) { devices.host = hi; devices.t = clock.t; d.group.add(devices.cd, devices.cassette, devices.vinyl, devices.shadow, devices.jewel); devices.armAngle = TT_REST; }
+  if (devices.host !== hi) { devices.host = hi; devices.t = clock.t; d.group.add(devices.cd, devices.cassette, devices.vinyl, devices.shadow, devices.jewel); d.forms.turntable.add(devices.sleeve); devices.armAngle = TT_REST; }
   const [sw, sh, sx] = SHADOW[format]; // sombra de contacto: cada aparato tiene su huella
   devices.shadow.scale.set(sw * 1.35, sh * 1.35, 1); devices.shadow.position.x = sx;
   devices.cd.visible = format === 'cd'; devices.cassette.visible = format === 'cassette'; devices.vinyl.visible = format === 'vinyl';
@@ -795,12 +789,20 @@ function updateDevices(dt) {
   const ct = d.caseT != null ? clock.t - d.caseT : 99, J = devices.jewel;
   J.visible = format === 'cd' && ct < CASE_OPEN + 0.55 && d.artMats[0].map !== blank;
   if (J.visible) {
-    if (devices.booklet.material.map !== d.artMats[0].map) devices.booklet.material.map = d.artMats[0].map;
+    if (d.tapeSrc && devices.booklet.material.map !== d.tapeSrc) devices.booklet.material.map = d.tapeSrc; // el libreto lleva la portada, no el disco
     devices.lid.rotation.y = -2.5 * smooth(clamp(ct / CASE_OPEN, 0, 1));
     const away = smooth(clamp((ct - CASE_OPEN - 0.05) / 0.45, 0, 1));
     J.position.set(-1.6 * away, 0.3 - 0.7 * away, 1.8 - 0.5 * away); J.rotation.set(0.6, 0, -0.5 * away); J.scale.setScalar(1 - 0.6 * away);
   }
-  if (ct >= CASE_OPEN + 0.55) d.caseT = null;
+  const S = devices.sleeve; // funda: entra, el disco sale deslizándose y se aparta mientras el disco cae
+  S.visible = format === 'turntable' && ct < SLEEVE + 0.55 && !!d.tapeSrc;
+  if (S.visible) {
+    if (devices.sleeveCover.map !== d.tapeSrc) devices.sleeveCover.map = d.tapeSrc;
+    const come = 1 - smooth(clamp(ct / 0.3, 0, 1)), away = smooth(clamp((ct - SLEEVE - 0.05) / 0.45, 0, 1));
+    S.position.set(SLEEVE_X - 0.9 * come - 1.3 * away, 0.3 * come - 0.7 * away, SLEEVE_Z + 0.5 * come - 0.5 * away);
+    S.rotation.set(0, 0.35 * come, -0.35 * away); S.scale.setScalar(1 - 0.5 * away);
+  }
+  if (ct >= leadTime() + 0.55) d.caseT = null;
   return t < 99 || ct < 99 || clock.t - devices.t < 0.3 || armMoving || pressing;
 }
 
@@ -841,9 +843,12 @@ function printTexture(slot) {
         placeholder('Portada no disponible'); // el disco nunca queda en blanco
       }
     } else placeholder();
+    const mini = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); // colores de la portada para los discos
+    mini.canvas.width = mini.canvas.height = 24; mini.drawImage(c, 0, 0, 24, 24);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    t.userData.pal = palette(mini.getImageData(0, 0, 24, 24).data);
     return t;
   })());
   return texCache.get(key);
@@ -935,6 +940,53 @@ function tapeTexture(slot, coverTex) {
   return t;
 }
 
+// Cara del CD serigrafiada a dos tintas, como un CD promocional: fondo del color de la portada, la portada en un círculo,
+// un anillo de acento, el título y el artista en arco y un tramado de puntos junto al borde plateado.
+const cdCache = new Map(); // id|portada -> textura
+function arcText(g, text, k, r, px, bottom) { // texto en arco: arriba se lee por fuera, abajo se lee derecho
+  g.font = `800 ${px}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  let t = text;
+  while (t.length > 2 && g.measureText(t).width / r > Math.PI * 0.78) t = t.slice(0, -2) + '…';
+  const w = [...t].map((ch) => g.measureText(ch).width), dir = bottom ? -1 : 1;
+  let a = (bottom ? Math.PI / 2 : -Math.PI / 2) - dir * w.reduce((x, y) => x + y, 0) / r / 2;
+  [...t].forEach((ch, j) => {
+    a += dir * w[j] / r / 2;
+    g.save(); g.translate(k + Math.cos(a) * r, k + Math.sin(a) * r); g.rotate(a + dir * Math.PI / 2); g.fillText(ch, 0, 0); g.restore();
+    a += dir * w[j] / r / 2;
+  });
+}
+function cdTexture(slot, coverTex) {
+  const key = slot.id + '|' + (slot.img || '');
+  if (cdCache.has(key)) return cdCache.get(key);
+  const S = 1024, k = S / 2, [c, g] = canvas(S), { main, accent, ink } = coverTex.userData.pal;
+  const col = (v, a = 1) => `rgba(${v[0]},${v[1]},${v[2]},${a})`;
+  const ring = (r0, r1, fill) => { g.fillStyle = fill; g.beginPath(); g.arc(k, k, r1 * k, 0, TAU); g.arc(k, k, r0 * k, 0, TAU, true); g.fill(); };
+  g.fillStyle = col(main); g.fillRect(0, 0, S, S);
+  g.save(); g.beginPath(); g.arc(k, k, 0.6 * k, 0, TAU); g.clip(); // la portada, en círculo (el centro lo tapa el buje, como en un CD real)
+  g.drawImage(coverTex.image, k - 0.62 * k, k - 0.62 * k, 1.24 * k, 1.24 * k); g.restore();
+  ring(0.6, 0.645, col(accent));
+  ring(0.66, 0.664, col(ink, 0.45)); ring(0.862, 0.866, col(ink, 0.45));
+  g.fillStyle = col(accent, 0.8); // tramado: puntos que crecen hacia el borde
+  for (let r = 0.885; r < 0.93; r += 0.016) {
+    const n = Math.floor(TAU * r * k / 13), dot = 1.2 + 60 * (r - 0.885);
+    for (let j = 0; j < n; j++) { const a = (j + (r * 50 % 1)) / n * TAU; g.beginPath(); g.arc(k + Math.cos(a) * r * k, k + Math.sin(a) * r * k, dot, 0, TAU); g.fill(); }
+  }
+  g.fillStyle = col(ink);
+  arcText(g, (slot.title || '').toUpperCase(), k, 0.765 * k, 54);
+  g.fillStyle = col(ink, 0.8);
+  arcText(g, [slot.artist, slot.album !== '—' && slot.album].filter(Boolean).join('  ·  '), k, 0.765 * k, 34, true);
+  g.font = '700 18px system-ui, sans-serif'; g.fillStyle = col(ink, 0.7); // marcas laterales pequeñas
+  g.save(); g.translate(k - 0.765 * k, k); g.rotate(-Math.PI / 2); g.fillText('SIDE B', 0, 0); g.restore();
+  g.save(); g.translate(k + 0.765 * k, k); g.rotate(Math.PI / 2); g.fillText('STEREO', 0, 0); g.restore();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  cdCache.set(key, t);
+  return t;
+}
+function tintVinyl(d, pal) { // vinilo del color de la portada (oscurecido, como la pasta de color); portada gris: negro clásico
+  const c = pal.vivid ? new THREE.Color().setRGB(...pal.main.map((v) => v / 255), THREE.SRGBColorSpace).multiplyScalar(0.75) : new THREE.Color(0x0c0c0e);
+  d.vin.forEach((m, j) => m.color.copy(c).multiplyScalar(j ? 0.7 : 1));
+}
+
 let tapeJob = 0;
 async function ensureTapes() { // las etiquetas del cassette leen la portada de la GPU (≈45 ms cada una): solo si se ve el cassette, y de una en una
   if (format !== 'cassette') return;
@@ -951,13 +1003,13 @@ function assignTextures() {
   slots.forEach((slot, i) => { const [a, b, c] = backTextures(slot); discs[i].backMats[0].map = a; discs[i].backMats[1].map = b; discs[i].backMats[2].map = c; });
   const ids = new Set(slots.map((s) => s.id));
   for (const [id, ts] of backCache) if (!ids.has(id)) { ts.forEach((t) => t.dispose()); backCache.delete(id); }
-  for (const [k, t] of tapeCache) if (!ids.has(k.split('|')[0])) { t.dispose(); tapeCache.delete(k); }
+  for (const cache of [tapeCache, cdCache]) for (const [k, t] of cache) if (!ids.has(k.split('|')[0])) { t.dispose(); cache.delete(k); }
   const used = new Set(slots.map((s) => s.img || 'ph:' + s.id));
   slots.forEach((slot, i) => {
     const key = slot.img || 'ph:' + slot.id;
     printTexture(slot).then((t) => {
       const now = slots[i].img || 'ph:' + slots[i].id;
-      if (now === key) { const [f, l] = discs[i].artMats; f.map = l.map = t; discs[i].tapeSrc = t; ensureTapes(); wake(); }
+      if (now === key) { const d = discs[i], [f, l] = d.artMats; f.map = cdTexture(slots[i], t); l.map = t; d.tapeSrc = t; tintVinyl(d, t.userData.pal); ensureTapes(); wake(); }
     }).catch((e) => console.warn('No se pudo cargar la portada', slot.img, e));
   });
   for (const [key, p] of texCache) if (!used.has(key)) { p.then((t) => t.dispose()).catch(() => {}); texCache.delete(key); }
@@ -980,7 +1032,7 @@ function ease(t) { // cubic-bezier(.32,.72,0,1)
 const targetIndex = () => (tween ? tween.to : clamp(Math.round(sel), 0, N - 1));
 function drop(d) { // arranca la entrada tipo moneda en ese disco
   if (reduced) return;
-  const lead = format === 'cd' ? CASE_OPEN : 0; // CD: primero se abre su estuche
+  const lead = leadTime(); // CD: primero se abre su estuche; vinilo: sale de su funda
   Object.assign(d, { insertT: clock.t + lead, dropT0: clock.t, landed: false, caseT: lead ? clock.t : null });
   d.flip.rotation.x = 0; d.ttSpin.rotation.set(0, 0, d.ttSpin.rotation.z);
 }
@@ -1094,7 +1146,7 @@ function update(dt) {
     }
 
     d.sheen.rotation.z = 0.06 * d.spin.rotation.z; // el brillo apenas se mueve: los surcos pasan por debajo
-    d.ttSheen.rotation.z = 0.06 * d.ttSpin.rotation.z; d.ttSheen.position.z = d.ttSpin.position.z + 0.0005;
+    d.ttSheen.rotation.z = 0.06 * d.ttSpin.rotation.z; d.ttSheen.position.set(d.ttSpin.position.x, 0, d.ttSpin.position.z + 0.0005);
     if (!(drag?.mode === 'rotate' && drag.index === i)) { // muelle amortiguado (frecuencia 9.5, amortiguación 12)
       const off = d.flipAngle - d.flipTarget;
       if (Math.abs(off) > 1e-3 || Math.abs(d.flipVel) > 1e-3) {
@@ -1111,14 +1163,14 @@ function update(dt) {
       const obj = tt ? d.ttSpin : d.flip;
       const waiting = d.artMats[0].map === blank && clock.t - d.dropT0 < 1.5; // no entra en blanco: espera la portada
       d.flip.visible = d.ttSpin.visible = true; obj.visible = !waiting;
-      if (waiting) { d.insertT = clock.t + (d.caseT != null ? CASE_OPEN : 0); if (d.caseT != null) d.caseT = clock.t; }
+      if (waiting) { d.insertT = clock.t + (d.caseT != null ? leadTime() : 0); if (d.caseT != null) d.caseT = clock.t; }
       if (t < FALL) { // caída con gravedad, inclinado
         const g = t < 0 ? 1 : 1 - (t / FALL) ** 2; // t < 0: aún dentro del estuche
-        if (tt) d.ttSpin.position.z = 0.007 + 1.6 * g;
+        if (tt) { d.ttSpin.position.z = 0.007 + SLEEVE_Z * g; d.ttSpin.position.x = SLEEVE_X * (1 - sleeveSlide(d)); } // dentro de la funda, luego hacia el plato
         else { d.flip.position.set(0, 0.3 * g, 1.8 * g); d.flip.rotation.x = 0.6 * g; } // se coloca en la bandeja, la pletina o el plato
       } else {
         const w = t - FALL, A = (tt ? 0.07 : box ? 0.12 : 0.2) * Math.exp(-3.4 * w);
-        if (!d.landed) { d.landed = true; d.flip.position.set(0, 0, 0); d.ttSpin.position.z = 0.007; impact = { t: clock.t, i, seed: Math.random() * 99 }; }
+        if (!d.landed) { d.landed = true; d.flip.position.set(0, 0, 0); d.ttSpin.position.set(0, 0, 0.007); impact = { t: clock.t, i, seed: Math.random() * 99 }; }
         if (box) obj.rotation.x = A * Math.sin(22 * w); // la caja cabecea sobre su canto
         else { // disco de Euler: al bajar la inclinación, el bamboleo se acelera
           const phi = 8 * w + 9 * w * w;
@@ -1654,7 +1706,7 @@ function connect() { // EventSource reintenta solo; si el servidor la cierra, re
       const viewing = targetIndex(), follow = viewing === 0 || performance.now() - lastInteract > 8000; // reloj real: clock.t se congela en reposo
       sel = prevSel = clamp(viewing + (viewing < removed ? 1 : 0), 0, N - 1); tween = null;
       shiftDiscPoses(removed);
-      discs[0].artMats.forEach((m) => { m.map = blank; });
+      discs[0].artMats.forEach((m) => { m.map = blank; }); discs[0].tapeSrc = null; // la funda y el libreto esperan la portada nueva
       assignTextures();
       if (follow) { const li = lastInteract; goTo(0); lastInteract = li; }
     }
@@ -2065,8 +2117,9 @@ const playFromAct = (list, i) => ['▶', 'Reproducir', async () => {
 const openAct = (kind, x) => ['›', 'Abrir', () => { keepSearch(); lib.view = { kind, id: x.id || x.uri.split(':').pop(), uri: x.uri, back: lib.view }; renderLib(); }];
 const albumRow = (x) => trackRow({ ...x, sub: [x.artists, x.year].filter(Boolean).join(' · ') }, [playAct(x), openAct('album', x)]);
 // ---------- búsqueda, como la de Spotify: filtros, resultado principal, «Mostrar más» y búsquedas recientes ----------
-const SEARCH_TABS = [['all', 'Todo'], ['track', 'Canciones'], ['artist', 'Artistas'], ['album', 'Álbumes'], ['playlist', 'Listas']];
-const SEARCH_KEY = { track: 'tracks', artist: 'artists', album: 'albums', playlist: 'playlists' };
+const SEARCH_TABS = [['all', 'Todo'], ['track', 'Canciones'], ['artist', 'Artistas'], ['album', 'Álbumes'], ['playlist', 'Listas'],
+  ['show', 'Podcasts'], ['episode', 'Episodios'], ['audiobook', 'Audiolibros']];
+const SEARCH_KEY = { track: 'tracks', artist: 'artists', album: 'albums', playlist: 'playlists', show: 'shows', episode: 'episodes', audiobook: 'audiobooks' };
 let recent = [];
 try { recent = JSON.parse(localStorage.getItem('mono-sp-recent') || '[]').filter((x) => typeof x === 'string').slice(0, 8); } catch {}
 function saveRecent(list) { recent = list; try { localStorage.setItem('mono-sp-recent', JSON.stringify(list)); } catch {} }
@@ -2077,7 +2130,8 @@ function topResult(d, q) { // como Spotify: el artista si es lo que se está esc
   if (a && (n === w || (w.length >= 4 && n.startsWith(w)))) return { kind: 'artist', x: a };
   if (d.tracks[0]) return { kind: 'track', x: d.tracks[0] };
   if (a) return { kind: 'artist', x: a };
-  return d.albums[0] ? { kind: 'album', x: d.albums[0] } : d.playlists[0] ? { kind: 'playlist', x: d.playlists[0] } : null;
+  for (const kind of ['album', 'playlist', 'show', 'audiobook']) if (d[SEARCH_KEY[kind]]?.[0]) return { kind, x: d[SEARCH_KEY[kind]][0] };
+  return null;
 }
 function songRow(x, i, list) { // doble clic: suena (y siguen las demás de la lista)
   const play = list ? playFromAct(list, i) : playAct(x), r = trackRow(x, [play, queueAct(x)]);
@@ -2086,14 +2140,19 @@ function songRow(x, i, list) { // doble clic: suena (y siguen las demás de la l
 }
 const artistRow = (x) => { const r = trackRow({ ...x, sub: T('Artista') }, [playAct(x), openAct('artist', x)]); r.classList.add('is-artist'); return r; };
 const playlistRow = (x) => trackRow({ ...x, sub: [x.owner, x.count != null && nSongs(x.count)].filter(Boolean).join(' · ') }, [playAct(x), openAct('playlist', x)]);
-const SEARCH_ROW = { track: songRow, artist: artistRow, album: (x) => albumRow(x), playlist: playlistRow };
+const showRow = (x) => trackRow({ ...x, sub: [T('Podcast'), x.owner].filter(Boolean).join(' · ') }, [playAct(x), openAct('show', x)]);
+const dateLabel = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || '') ? new Date(d + 'T12:00').toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' }) : d || '');
+const episodeRow = (x) => { const r = trackRow({ ...x, sub: dateLabel(x.artists) }, [playAct(x), queueAct(x)]); r.addEventListener('dblclick', playAct(x)[2]); return r; };
+const bookRow = (x) => trackRow({ ...x, sub: [T('Audiolibro'), x.artists].filter(Boolean).join(' · ') }, [playAct(x)]);
+const SEARCH_ROW = { track: songRow, artist: artistRow, album: (x) => albumRow(x), playlist: playlistRow, show: showRow, episode: episodeRow, audiobook: bookRow };
 function topCard({ kind, x }) {
   const c = el('div', 'top-result' + (kind === 'artist' ? ' is-artist' : '')), play = el('button', 'top-play', '▶');
-  const sub = { artist: T('Artista'), track: `${T('Canción')} · ${x.artists}`, album: `${T('Álbum')} · ${x.artists}`, playlist: `${T('Lista')} · ${x.owner || ''}` }[kind];
+  const sub = { artist: T('Artista'), track: `${T('Canción')} · ${x.artists}`, album: `${T('Álbum')} · ${x.artists}`, playlist: `${T('Lista')} · ${x.owner || ''}`,
+    show: `${T('Podcast')} · ${x.owner || ''}`, audiobook: `${T('Audiolibro')} · ${x.artists}` }[kind];
   play.type = 'button'; play.title = T('Reproducir'); play.setAttribute('aria-label', `${T('Reproducir')}: ${x.name}`);
   play.addEventListener('click', (e) => { e.stopPropagation(); playAct(x)[2](); });
   c.append(thumb(x.img), el('b', null, x.name), el('span', null, sub), play);
-  if (kind === 'track') c.addEventListener('dblclick', playAct(x)[2]);
+  if (kind === 'track' || kind === 'audiobook') c.addEventListener('dblclick', playAct(x)[2]);
   else {
     const open = openAct(kind, x)[2];
     c.classList.add('open'); c.tabIndex = 0; c.setAttribute('role', 'button'); c.setAttribute('aria-label', `${T('Abrir')}: ${x.name}`);
@@ -2111,7 +2170,7 @@ function searchSection(label, kind) { // «Canciones · Ver todas» lleva al fil
 async function renderSearch(more = false) {
   const box = $('libList'), q = lib.q, kind = lib.searchType, seq = ++lib.seq;
   if (!q) { // caja vacía: búsquedas recientes, como Spotify
-    const out = [el('p', 'msg', 'Busca canciones, artistas, álbumes o listas en todo Spotify.')];
+    const out = [el('p', 'msg', 'Busca canciones, artistas, álbumes, listas, podcasts y audiolibros en todo Spotify.')];
     if (recent.length) {
       const head = el('div', 'sec-row'), clear = el('button', 'link', 'Borrar');
       clear.type = 'button'; clear.addEventListener('click', () => { saveRecent([]); renderSearch(); });
@@ -2168,13 +2227,14 @@ async function renderDetail() { // página de un artista, un álbum o una lista,
   const back = el('button', 'btn', 'Atrás'); back.type = 'button';
   back.addEventListener('click', () => { lib.view = v.back; renderLib(); });
   if (!r.ok) return libBox().replaceChildren(back, el('p', 'msg', r.msg));
-  const d = r.data, head = v.kind === 'artist' ? d.artist : v.kind === 'album' ? d.album : null;
+  const d = r.data, head = v.kind === 'artist' ? d.artist : v.kind === 'album' ? d.album : v.kind === 'show' ? d.show : null;
   const all = el('button', 'btn primary', 'Reproducir todo'); all.type = 'button';
   all.addEventListener('click', async () => { if ((await command('sp_play', v.uri))?.ok) setStatus('Reproduciendo en Spotify', 'ok', true); });
-  const out = [back], rows = v.kind === 'album' ? d.tracks : v.kind === 'playlist' ? d : [];
+  const out = [back], rows = v.kind === 'album' ? d.tracks : v.kind === 'playlist' ? d : v.kind === 'show' ? d.episodes : [];
   const mins = Math.round(rows.reduce((t, x) => t + (x.dur || 0), 0) / 60000);
   if (head) out.push(trackRow({ ...head, artist_list: null, sub: v.kind === 'album'
-    ? [head.artists, head.year, nSongs(rows.length), mins && `${mins} min`].filter(Boolean).join(' · ') : T('Artista') }, []));
+    ? [head.artists, head.year, nSongs(rows.length), mins && `${mins} min`].filter(Boolean).join(' · ')
+    : v.kind === 'show' ? [T('Podcast'), head.owner].filter(Boolean).join(' · ') : T('Artista') }, []));
   if (v.kind === 'artist') out.at(-1).classList.add('is-artist'); // foto redonda, como en el resto de la búsqueda
   out.push(all);
   if (v.kind === 'artist') {
@@ -2183,6 +2243,8 @@ async function renderDetail() { // página de un artista, un álbum o una lista,
     if (albums.length) out.push(el('p', 'sec', 'Álbumes'), ...albums.map(albumRow));
     if (singles.length) out.push(el('p', 'sec', 'Sencillos y EP'), ...singles.map(albumRow));
     if (!d.top?.length && !d.albums.length) out.push(el('p', 'msg', 'Sin álbumes.'));
+  } else if (v.kind === 'show') {
+    out.push(el('p', 'sec', 'Episodios'), ...(rows.length ? rows.map(episodeRow) : [el('p', 'msg', 'Sin episodios.')]));
   } else {
     out.push(el('p', 'sec', 'Canciones'), ...(rows.length ? rows.map((x) => {
       const row = trackRow(x, [playInAct(x, v.uri), queueAct(x)]); row.addEventListener('dblclick', playInAct(x, v.uri)[2]); return row;
@@ -2208,7 +2270,9 @@ async function renderLib() {
   if (lib.view) return renderDetail();
   if (tab === 'search') return renderSearch();
   libMsg('Cargando…');
+  const saved = tab === 'lists' ? Promise.all(['albums', 'shows'].map((k) => spGet('/sp/saved?kind=' + k))) : null; // a la vez que las listas
   const r = await spGet(tab === 'queue' ? '/sp/queue' : '/sp/playlists');
+  const [albums, shows] = saved ? await saved : [];
   if (lib.tab !== tab) return;
   if (!r.ok) return libMsg(r.msg);
   const out = [];
@@ -2217,7 +2281,9 @@ async function renderLib() {
     out.push(el('p', 'sec', 'A continuación'));
     out.push(...(r.data.queue.length ? r.data.queue.map((x) => trackRow(x, [playAct(x)])) : [el('p', 'msg', r.data.current ? 'Spotify no tiene nada en cola: estás escuchando una canción suelta, no una lista ni un álbum. Pon una lista desde «Listas» o añade canciones desde «Buscar».' : 'La cola está vacía. Añade canciones desde «Buscar».')]));
   } else {
-    out.push(...(r.data.length ? r.data.map((x) => trackRow({ ...x, sub: `${x.count ?? '?'} canciones · ${x.owner || ''}` }, [playAct(x), openAct('playlist', x)])) : [el('p', 'msg', 'No tienes listas.')]));
+    out.push(el('p', 'sec', 'Tus listas'), ...(r.data.length ? r.data.map((x) => trackRow({ ...x, sub: `${x.count ?? '?'} canciones · ${x.owner || ''}` }, [playAct(x), openAct('playlist', x)])) : [el('p', 'msg', 'No tienes listas.')]));
+    if (albums?.ok && albums.data.length) out.push(el('p', 'sec', 'Tus álbumes'), ...albums.data.map(albumRow)); // si falla, el resto de la biblioteca se ve igual
+    if (shows?.ok && shows.data.length) out.push(el('p', 'sec', 'Tus podcasts'), ...shows.data.map(showRow));
   }
   const off = el('button', 'btn', 'Desconectar Spotify');
   off.type = 'button';
@@ -2457,7 +2523,7 @@ function dispose() {
   Object.values(geo).forEach((g) => g.dispose());
   Object.values(mats).forEach((m) => m.dispose());
   Object.values(maps).forEach((t) => t.dispose());
-  discs.forEach((d) => [...d.artMats, ...d.backMats].forEach((m) => m.dispose()));
+  discs.forEach((d) => [...d.artMats, ...d.vin, ...d.backMats].forEach((m) => m.dispose()));
   for (const ts of backCache.values()) ts.forEach((t) => t.dispose());
   for (const p of texCache.values()) p.then((t) => t.dispose()).catch(() => {});
   scene.environment?.dispose();

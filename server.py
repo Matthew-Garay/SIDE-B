@@ -579,7 +579,8 @@ class Handler(SimpleHTTPRequestHandler):
         calls = {"/sp/status": spotify_api.status, "/sp/queue": spotify_api.queue, "/sp/playlists": spotify_api.playlists,
                  "/sp/liked": spotify_api.liked, "/sp/search": lambda: spotify_api.search(arg("q"), arg("type") or "all", int(arg("offset") or "0") if (arg("offset") or "0").isdigit() else -1),
                  "/sp/artist": lambda: spotify_api.artist(arg("id")), "/sp/album": lambda: spotify_api.album(arg("id")),
-                 "/sp/playlist": lambda: spotify_api.playlist(arg("id"))}
+                 "/sp/playlist": lambda: spotify_api.playlist(arg("id")), "/sp/show": lambda: spotify_api.show(arg("id")),
+                 "/sp/saved": lambda: spotify_api.saved(arg("kind"))}
         if path not in calls:
             return self.send_error(404)
         self.json(self.sp(calls[path]))

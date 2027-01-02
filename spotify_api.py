@@ -25,7 +25,7 @@ SCOPES = ("user-read-playback-state user-modify-playback-state user-read-current
 CLIENT_ID = re.compile(r"^[0-9a-f]{32}$")
 # Client ID de la app de SIDE B en Spotify: con él basta «Conectar con Spotify». No es secreto (PKCE, sin client secret).
 BUILTIN_ID = ""
-URI = re.compile(r"^spotify:(track|album|playlist|artist):[A-Za-z0-9]{22}$")
+URI = re.compile(r"^spotify:(track|album|playlist|artist|show|episode|audiobook):[A-Za-z0-9]{22}$")
 ID = re.compile(r"^[A-Za-z0-9]{22}$")
 MESSAGES = {
     "config": "Falta el Client ID de tu app de Spotify.",
@@ -239,8 +239,23 @@ def artist_view(a):
     return {"uri": a.get("uri"), "id": a.get("id"), "name": a.get("name"), "img": _img(a.get("images"))}
 
 
+def show_view(x):  # podcast
+    return {"uri": x.get("uri"), "id": x.get("id"), "name": x.get("name"), "img": _img(x.get("images")), "owner": x.get("publisher")}
+
+
+def episode_view(x):  # la fecha va donde irían los artistas
+    return {"uri": x.get("uri"), "id": x.get("id"), "name": x.get("name"), "img": _img(x.get("images")),
+            "artists": x.get("release_date") or "", "dur": x.get("duration_ms"), "explicit": bool(x.get("explicit"))}
+
+
+def audiobook_view(x):
+    return {"uri": x.get("uri"), "id": x.get("id"), "name": x.get("name"), "img": _img(x.get("images")),
+            "artists": ", ".join(a.get("name", "") for a in x.get("authors") or [])}
+
+
 SEARCH_TYPES = {"track": ("tracks", track_view), "artist": ("artists", artist_view),
-                "album": ("albums", album_view), "playlist": ("playlists", playlist_view)}
+                "album": ("albums", album_view), "playlist": ("playlists", playlist_view),
+                "show": ("shows", show_view), "episode": ("episodes", episode_view), "audiobook": ("audiobooks", audiobook_view)}
 
 
 def search(q, kind="all", offset=0):
@@ -297,6 +312,24 @@ def album(aid):
     return {"album": album_view(a), "tracks": [{**track_view(t), "img": img, "n": t.get("track_number")} for t in tracks]}
 
 
+def show(sid):
+    """Un podcast y sus episodios más recientes."""
+    if not ID.match(sid or ""):
+        raise ValueError("id")
+    return {"show": show_view(api("GET", f"/shows/{sid}") or {}), "episodes": [episode_view(x) for x in _pages(f"/shows/{sid}/episodes?limit=50", 1)]}
+
+
+SAVED = {"albums": ("/me/albums?limit=50", "album", album_view), "shows": ("/me/shows?limit=50", "show", show_view)}
+
+
+def saved(kind):
+    """Tu biblioteca: álbumes o podcasts guardados (los primeros 100)."""
+    if kind not in SAVED:
+        raise ValueError("biblioteca")
+    path, key, view = SAVED[kind]
+    return [view(x[key]) for x in _pages(path, 2) if x.get(key)]
+
+
 def playlist(pid):
     """Canciones de una lista (las editoriales de Spotify no están disponibles para estas apps)."""
     if not ID.match(pid or ""):
@@ -331,10 +364,11 @@ def play(uri, context=None):
     """Una canción suelta, un álbum/lista/artista, o una canción dentro de su álbum o lista (así Spotify tiene cola)."""
     if not URI.match(uri or "") or (context and not (URI.match(context) and context.split(":")[1] in ("album", "playlist"))):
         raise ValueError("uri")
+    single = uri.startswith(("spotify:track:", "spotify:episode:"))  # canciones y episodios suenan sueltos; lo demás es un contexto
     if context and uri.startswith("spotify:track:"):
         body = {"context_uri": context, "offset": {"uri": uri}}
     else:
-        body = {"uris": [uri]} if uri.startswith("spotify:track:") else {"context_uri": uri}
+        body = {"uris": [uri]} if single else {"context_uri": uri}
     api("PUT", "/me/player/play", body)
 
 
@@ -347,7 +381,7 @@ def play_tracks(uris, index=0):
 
 
 def enqueue(uri):
-    if not URI.match(uri or "") or not uri.startswith("spotify:track:"):
+    if not URI.match(uri or "") or not uri.startswith(("spotify:track:", "spotify:episode:")):
         raise ValueError("uri")
     api("POST", "/me/player/queue?uri=" + quote(uri))
 

@@ -92,7 +92,7 @@ Los controles de reproducir, pausa y saltar funcionan con todas. El volumen, el 
 
 ## Qué hace
 
-- **Tres formatos en 3D:** CD (con su estuche que se abre en cada canción), cassette y tocadiscos con su vinilo.
+- **Tres formatos en 3D que toman los colores de cada portada:** un CD serigrafiado a dos tintas con el título en círculo (su estuche se abre en cada canción), un cassette de plástico transparente y un tocadiscos cuyo vinilo es del color del álbum, sale de su funda y se posa en el plato.
 - **Un cassette que parece de verdad:** la cinta pasa de una bobina a otra según avanza la canción, y la bobina con menos cinta gira más rápido. Se ve la cinta tensa, la etiqueta lleva portada, título y duración, y una luz indica si suena, está en pausa o parada. Las teclas se hunden al saltar y la cinta avanza o rebobina rápido. Al voltearla aparece la cara B.
 - **Aparatos con botones que funcionan:** el reproductor de CD tiene pantalla con pista y tiempo. El tocadiscos tiene START/STOP y 33 o 45 rpm. La pletina tiene grabar, rebobinar, ▶, avanzar, parar y expulsar.
 - **El disco sigue a la música:** gira despacio con canciones tranquilas y rápido con las movidas.
@@ -204,8 +204,8 @@ Estos funcionan aunque SIDE B no esté en primer plano:
 
 Se conecta desde la pestaña **Cola** del panel lateral, o al principio si eliges Spotify. Con la cuenta conectada tienes:
 - **Cola:** lo que suena y lo que viene. Si está vacía, SIDE B te dice por qué: suena una canción suelta, sin lista ni álbum.
-- **Buscar, como en Spotify:** resultados mientras escribes, con filtros Todo · Canciones · Artistas · Álbumes · Listas, un resultado principal, duración y etiqueta E de cada canción, «Mostrar más» de 10 en 10, doble clic para reproducir (y después siguen las demás de la lista, como en Spotify) y búsquedas recientes. El nombre de cada artista abre su página, con **Populares**, **Álbumes** y **Sencillos y EP**; la portada de una canción abre su álbum; la canción que suena en Spotify sale en verde.
-- **Listas:** tus listas y las que sigues; ábrelas para ver sus canciones.
+- **Buscar, como en Spotify:** resultados mientras escribes, con filtros Todo · Canciones · Artistas · Álbumes · Listas · Podcasts · Episodios · Audiolibros, un resultado principal, duración y etiqueta E de cada canción, «Mostrar más» de 10 en 10, doble clic para reproducir (y después siguen las demás de la lista, como en Spotify) y búsquedas recientes. El nombre de cada artista abre su página, con **Populares**, **Álbumes** y **Sencillos y EP**; la portada de una canción abre su álbum; la canción que suena en Spotify sale en verde.
+- **Listas:** tus listas y las que sigues, tus álbumes guardados y tus podcasts; ábrelos para ver sus canciones o episodios.
 - **Reproducir y añadir a la cola** desde cualquier sitio. Una canción de un álbum o una lista suena dentro de ese álbum o lista, así que Spotify sabe qué sigue.
 - **«Me gusta»** de lo que suena, con el corazón de los controles.
 

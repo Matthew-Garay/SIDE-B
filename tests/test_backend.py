@@ -264,6 +264,10 @@ class SpotifyVistas(unittest.TestCase):
                         "albums": {"items": [alb, None]},
                         "playlists": {"items": [None, {"uri": "spotify:playlist:" + "d" * 22, "id": "d" * 22, "name": "L", "images": img,
                                                        "items": {"total": 7}, "owner": {"display_name": "Y"}}]}}
+            if path.startswith("/me/albums"):
+                return {"items": [{"album": alb}, {"album": None}], "next": None}
+            if path.startswith("/me/shows"):
+                return {"items": [{"show": {"uri": "spotify:show:" + "g" * 22, "id": "g" * 22, "name": "Pod", "publisher": "Radio"}}], "next": None}
             if "/albums?" in path:  # discografía en páginas de 10
                 return {"items": [alb], "next": None if "offset=10" in path else "https://api.spotify.com/v1/artists/" + "c" * 22 + "/albums?offset=10&limit=10"}
             if path.startswith("/artists/"):
@@ -274,6 +278,10 @@ class SpotifyVistas(unittest.TestCase):
                 return {"items": [{"item": {**trk, "album": alb}}, {"item": trk, "is_local": True}, {"item": None}], "next": None}
             if path.startswith("/playlists/"):
                 raise self.sp.SpotifyError("api", s=404)
+            show = {"uri": "spotify:show:" + "g" * 22, "id": "g" * 22, "name": "Pod", "images": img, "publisher": "Radio"}
+            ep = {"uri": "spotify:episode:" + "h" * 22, "id": "h" * 22, "name": "Cap 1", "images": img, "duration_ms": 60000, "release_date": "2026-01-02"}
+            if path.startswith("/shows/"):
+                return {**show, "episodes": {}} if "/episodes" not in path else {"items": [ep, None], "next": None}
             return {}
         spotify_api.api = fake
 
@@ -284,11 +292,33 @@ class SpotifyVistas(unittest.TestCase):
         r = self.sp.search("x")  # «Todo»: los cuatro tipos en una petición, sin huecos
         self.assertEqual([len(r[k]) for k in ("tracks", "artists", "albums", "playlists")], [2, 1, 1, 1])
         self.assertEqual((r["tracks"][0]["artist_list"], r["tracks"][0]["album_id"]), ([{"id": "c" * 22, "name": "X"}], "b" * 22))
-        self.assertIn("type=track,artist,album,playlist&limit=10&offset=0", self.calls[-1][1])
+        self.assertIn("type=track,artist,album,playlist,show,episode,audiobook&limit=10&offset=0", self.calls[-1][1])
         self.assertEqual((r["albums"][0]["year"], r["albums"][0]["img"]), ("2024", "u64"))
         self.assertEqual((r["tracks"][0]["dur"], r["tracks"][0]["explicit"], r["tracks"][0]["album"]), (200500, True, "Disco"))
         self.assertEqual((r["playlists"][0]["count"], r["playlists"][0]["owner"]), (7, "Y"))
         self.assertFalse(r["more"])  # en «Todo» no se pagina
+
+    def test_podcasts_audiolibros_y_tu_biblioteca(self):
+        fake = self.sp.api
+        self.sp.api = lambda m, p, b=None, retry=True: self.calls.append((m, p, b)) or {
+            "shows": {"items": [{"uri": "spotify:show:" + "g" * 22, "id": "g" * 22, "name": "Pod", "publisher": "Radio"}]},
+            "episodes": {"items": [{"uri": "spotify:episode:" + "h" * 22, "id": "h" * 22, "name": "Cap", "duration_ms": 5, "release_date": "2026-01-02"}]},
+            "audiobooks": {"items": [{"uri": "spotify:audiobook:" + "i" * 22, "id": "i" * 22, "name": "Libro", "authors": [{"name": "A"}, {"name": "B"}]}]}}
+        r = self.sp.search("x")
+        self.assertEqual((r["shows"][0]["owner"], r["episodes"][0]["artists"], r["audiobooks"][0]["artists"]), ("Radio", "2026-01-02", "A, B"))
+        self.sp.api = fake
+        d = self.sp.show("g" * 22)  # página de un podcast: sus episodios, sin huecos
+        self.assertEqual((d["show"]["name"], [e["name"] for e in d["episodes"]]), ("Pod", ["Cap 1"]))
+        self.assertEqual([a["name"] for a in self.sp.saved("albums")], ["Disco"])
+        self.assertEqual([x["owner"] for x in self.sp.saved("shows")], ["Radio"])
+        with self.assertRaises(ValueError):
+            self.sp.saved("../me")
+        self.sp.play("spotify:episode:" + "h" * 22)  # un episodio suena suelto; un podcast o audiolibro, como contexto
+        self.sp.play("spotify:audiobook:" + "i" * 22)
+        self.assertEqual([c[2] for c in self.calls[-2:]], [{"uris": ["spotify:episode:" + "h" * 22]}, {"context_uri": "spotify:audiobook:" + "i" * 22}])
+        self.sp.enqueue("spotify:episode:" + "h" * 22)
+        with self.assertRaises(ValueError):
+            self.sp.enqueue("spotify:show:" + "g" * 22)
 
     def test_busca_un_tipo_con_mas_paginas(self):
         r = self.sp.search("x", "track", 20)

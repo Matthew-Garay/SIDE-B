@@ -90,7 +90,7 @@ Play, pause and skip work with all of them. Volume, shuffle and repeat depend on
 
 ## What it does
 
-- **Three 3D formats:** CD (its case opens on every song), cassette and turntable with its record.
+- **Three 3D formats that take each cover's colors:** a two-ink screen-printed CD with the title around it (its case opens on every song), a clear plastic cassette and a turntable whose record is the album's color, slides out of its sleeve and lands on the platter.
 - **A cassette that feels real:** the tape moves from one reel to the other as the song plays, the label carries cover, title and length, and a light shows whether it's playing, paused or stopped. Flip it over to see side B.
 - **Devices with working buttons:** the CD player has a display, the turntable has START/STOP and 33/45 rpm, the tape deck has record, rewind, play, fast-forward, stop and eject.
 - **The record follows the music:** slow for calm songs, fast for upbeat ones.
@@ -178,8 +178,8 @@ These work even when SIDE B isn't focused:
 
 Connect from the **Queue** tab of the side panel, or at the start if you pick Spotify. Once connected you get:
 - **Queue:** what's playing and what's next. If it's empty, SIDE B tells you why (a single song is playing, with no playlist or album).
-- **Search, like Spotify:** results as you type, with All · Songs · Artists · Albums · Playlists filters, a top result, each song's length and E (explicit) tag, "Show more" in pages of 10, double-click to play (the rest of the list follows, like Spotify) and recent searches. Each artist name opens their page, with **Popular**, **Albums** and **Singles and EPs**; a song's cover opens its album; the song playing on Spotify shows in green.
-- **Playlists:** yours and the ones you follow; open them to see their songs.
+- **Search, like Spotify:** results as you type, with All · Songs · Artists · Albums · Playlists · Podcasts · Episodes · Audiobooks filters, a top result, each song's length and E (explicit) tag, "Show more" in pages of 10, double-click to play (the rest of the list follows, like Spotify) and recent searches. Each artist name opens their page, with **Popular**, **Albums** and **Singles and EPs**; a song's cover opens its album; the song playing on Spotify shows in green.
+- **Playlists:** yours and the ones you follow, your saved albums and your podcasts; open them to see their songs or episodes.
 - **Play and queue** from anywhere. A song from an album or playlist plays inside it, so Spotify knows what comes next.
 - **Like** what's playing with the heart in the controls.
 

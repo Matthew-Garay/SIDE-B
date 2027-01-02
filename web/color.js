@@ -28,3 +28,36 @@ export function coverPalette(h, s0) {
     '--accent': hsl(h, as, al), '--muted': hsl(h, pct(s * 0.25), ml),
   };
 }
+
+export function rgbToHsl(r, g, b) { // 0..255 -> [h 0..360, s 0..1, l 0..1]
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  if (!d) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [(h * 60 + 360) % 360, s, l];
+}
+
+// Colores de una portada (píxeles RGBA de una miniatura): hs = tono y saturación dominantes (tema «portada»),
+// main = el tono más vivo (vinilo, fondo del CD), accent = otro tono de la portada, ink = blanco o negro, el que se lea.
+export function palette(px) {
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const bins = Array.from({ length: 12 }, () => ({ w: 0, h: 0, s: 0, l: 0 }));
+  for (let i = 0; i + 3 < px.length; i += 4) {
+    const [h, s, l] = rgbToHsl(px[i], px[i + 1], px[i + 2]);
+    const w = s * (1 - Math.abs(l - 0.5) * 1.6); // saturado y ni muy claro ni muy oscuro
+    if (w <= 0) continue;
+    const b = bins[Math.floor(h / 30) % 12];
+    b.w += w; b.h += h * w; b.s += s * w; b.l += l * w;
+  }
+  const order = bins.filter((b) => b.w > 0).map((b) => ({ h: b.h / b.w, s: b.s / b.w, l: b.l / b.w, w: b.w })).sort((a, b) => b.w - a.w);
+  const top = order[0], vivid = !!top && top.w > 3 && top.s > 0.15; // casi gris: vinilo negro y CD oscuro
+  const hs = top && top.w > 3 ? [Math.round(top.h), top.s] : [220, 0.05]; // el tema «portada» tiñe aunque sea apenas
+  const main = vivid ? hslToRgb(top.h, clamp(top.s, 0.35, 0.9), clamp(top.l, 0.3, 0.56)) : [22, 22, 26];
+  const far = (a, b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b)) >= 60;
+  const second = vivid && order.find((b) => b.w > top.w * 0.12 && far(b.h, top.h));
+  const accent = second ? hslToRgb(second.h, clamp(second.s, 0.35, 0.9), 0.62)
+    : vivid ? hslToRgb(top.h, clamp(top.s * 0.7, 0.2, 0.7), 0.82) : [196, 198, 204];
+  const ink = contrast([255, 255, 255], main) >= contrast([17, 17, 17], main) ? [255, 255, 255] : [17, 17, 17];
+  return { hs, main, accent, ink, vivid };
+}
