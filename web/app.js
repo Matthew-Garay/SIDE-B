@@ -2553,7 +2553,7 @@ async function init() {
   connect(); // después de crear los discos: la primera canción ya puede colocarse
   io = new IntersectionObserver(([en]) => { onscreen = en.isIntersecting; wake(); }, { rootMargin: '200px' });
   io.observe(section);
-  requestAnimationFrame(() => { section.classList.add('ready'); intro(); });
+  requestAnimationFrame(() => { section.classList.add('ready'); $('bootError').hidden = true; intro(); }); // si el aviso llegó a salir, fuera
   section.focus({ preventScroll: true });
 }
 init().catch((e) => { // error al arrancar: se ve la portada y un mensaje, nunca una pantalla en blanco

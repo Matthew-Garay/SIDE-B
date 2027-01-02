@@ -12,7 +12,7 @@ def version_text(ver):
     if not parts:
         raise ValueError(f"versión no válida: {ver!r}")
     t = tuple(parts + [0] * (4 - len(parts)))
-    fields = {"CompanyName": "Matthew Garay", "FileDescription": "SIDE B, creado por Matthew Garay",
+    fields = {"CompanyName": "Matthew Garay", "FileDescription": "SIDE B",  # es el nombre que Windows muestra en el mezclador de volumen y en el Administrador de tareas
               "FileVersion": ver, "InternalName": "SideB", "LegalCopyright": "© 2026 Matthew Garay. Licencia MIT.",
               "OriginalFilename": "SideB.exe", "ProductName": "SIDE B", "ProductVersion": ver}
     strings = ",\n".join(f"          StringStruct({k!r}, {v!r})" for k, v in fields.items())
