@@ -92,7 +92,7 @@ Los controles de reproducir, pausa y saltar funcionan con todas. El volumen, el 
 
 ## Qué hace
 
-- **Tres formatos en 3D que toman los colores de cada portada:** un CD serigrafiado a dos tintas con el título en círculo (su estuche se abre en cada canción), un cassette de plástico transparente y un tocadiscos cuyo vinilo es del color del álbum, sale de su funda y se posa en el plato.
+- **Tres formatos en 3D que toman los colores de cada portada:** un CD con la portada de borde a borde bajo laca holográfica y los datos completos en el borde: título, todos los artistas (también los de una colaboración), álbum y duración (su estuche se abre en cada canción), un cassette de plástico transparente y un tocadiscos cuyo vinilo es del color del álbum, sale de su funda y se posa en el plato.
 - **Un cassette que parece de verdad:** la cinta pasa de una bobina a otra según avanza la canción, y la bobina con menos cinta gira más rápido. Se ve la cinta tensa, la etiqueta lleva portada, título y duración, y una luz indica si suena, está en pausa o parada. Las teclas se hunden al saltar y la cinta avanza o rebobina rápido. Al voltearla aparece la cara B.
 - **Aparatos con botones que funcionan:** el reproductor de CD tiene pantalla con pista y tiempo. El tocadiscos tiene START/STOP y 33 o 45 rpm. La pletina tiene grabar, rebobinar, ▶, avanzar, parar y expulsar.
 - **El disco sigue a la música:** gira despacio con canciones tranquilas y rápido con las movidas.

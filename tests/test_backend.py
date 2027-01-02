@@ -179,12 +179,15 @@ class ClientIdIncluido(unittest.TestCase):
         calls, real = [], self.sp.api
         def fake(method, path, body=None, retry=True):
             calls.append((method, path))
-            return {"item": {"id": "x" * 22}} if "currently-playing" in path else [True] if "contains" in path else {}
+            return ({"item": {"id": "x" * 22, "name": "Tema", "artists": [{"name": "A"}, {"name": "B"}], "track_number": 3,
+                              "album": {"name": "Disco", "release_date": "2025-06-06", "total_tracks": 12}}}
+                    if "currently-playing" in path else [True] if "contains" in path else {})
         self.sp.api = fake
         try:
             self.sp.search("al2")
             self.assertIn("limit=10", calls[-1][1])
-            self.assertTrue(self.sp.liked()["liked"])
+            now = self.sp.liked()  # también los datos completos de la que suena: Windows solo da el primer artista
+            self.assertEqual((now["liked"], now["name"], now["artists"], now["year"], now["n"], now["total"]), (True, "Tema", ["A", "B"], "2025", 3, 12))
             self.assertTrue(calls[-1][1].startswith("/me/library/contains?uris=spotify%3Atrack%3A"))
             self.sp.like(True)
             self.assertEqual(calls[-1][0], "PUT")

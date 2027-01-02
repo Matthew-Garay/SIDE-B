@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { coverPalette, palette } from './color.js';
 import { discCursor } from './cursor.js';
+import { artistsOf, titleOf } from './credits.js';
 import { wordTimes, stripTags } from './karaoke.js';
 import { lang, setLang, langChosen, locale, T } from './i18n.js';
 import { SAMPLES, sampleCover } from './samples.js';
@@ -529,7 +530,8 @@ function buildDiscs() {
     group.rotation.order = 'YZX'; // inclinación y alabeo después del giro base
     group.add(flip); flip.add(spin); parent.add(group);
     const art = (o) => new THREE.MeshPhysicalMaterial({ map: blank, ...o });
-    const front = art({ roughness: 0.5, metalness: 0.12, clearcoat: 0.5, normalMap: maps.grain, normalScale: new THREE.Vector2(0.15, 0.15) }); // serigrafía: tinta mate
+    const front = art({ roughness: 0.3, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.08, iridescence: 0.55, iridescenceIOR: 1.5, // portada bajo laca holográfica
+      iridescenceThicknessRange: [250, 650], normalMap: maps.grain, normalScale: new THREE.Vector2(0.12, 0.12) });
     const vin = [mats.vinyl.clone(), mats.wax.clone(), mats.vinylEdge.clone()]; // vinilo, cera y canto: cada disco con el color de su portada
     const label = art({ roughness: 0.6, clearcoat: 0.2 }), tapeLabel = art({ roughness: 0.55, clearcoat: 0.3 });
     const sideB = art({ roughness: 0.7, clearcoat: 0.15 }); // etiqueta del lado B (vinilo, cassette, pegatina del tocadiscos)
@@ -858,7 +860,7 @@ function printTexture(slot) {
 const backCache = new Map(); // id -> [etiqueta, impreso]
 function backTextures(slot) {
   if (backCache.has(slot.id)) return backCache.get(slot.id);
-  const S = 512, k = S / 2, info = [slot.title, slot.artist, slot.album].filter((x) => x && x !== '—');
+  const S = 512, k = S / 2, info = [slot.title, artistsOf(slot), slot.album].filter((x) => x && x !== '—');
   const [c1, g] = canvas(S); // etiqueta: el texto cabe en la franja central (cassette) y en el círculo (vinilo)
   g.fillStyle = '#f2efe7'; g.fillRect(0, 0, S, S);
   g.fillStyle = '#111'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -869,7 +871,7 @@ function backTextures(slot) {
   g.font = '700 40px system-ui'; g.fillText(fitText(g, slot.title, S * 0.7), k, S * 0.39);
   g.fillRect(S * 0.3, S * 0.435, S * 0.4, 2);
   g.font = '500 26px system-ui'; g.fillStyle = '#444';
-  g.fillText(fitText(g, slot.artist || '', S * 0.72), k, S * 0.6);
+  g.fillText(fitText(g, artistsOf(slot), S * 0.72), k, S * 0.6);
   g.font = 'italic 400 21px system-ui'; g.fillText(fitText(g, slot.album && slot.album !== '—' ? slot.album : '', S * 0.62), k, S * 0.67);
   const [c2, h] = canvas(S); // impreso del CD: texto en anillo junto al borde y una línea junto al centro
   h.fillStyle = 'rgba(28,34,46,.78)'; // tinta oscura: se lee sobre la plata h.textAlign = 'center'; h.textBaseline = 'middle';
@@ -893,7 +895,7 @@ function backTextures(slot) {
     const unit = text + '   ●   ', w = v.measureText(unit).width, n = Math.max(1, Math.floor(TAU * r / w)), all = unit.repeat(n), step = TAU / n / unit.length;
     [...all].forEach((ch, j) => { const a = -Math.PI / 2 + j * step; v.save(); v.translate(k + Math.cos(a) * r, k + Math.sin(a) * r); v.rotate(a + Math.PI / 2); v.fillText(ch, 0, 0); v.restore(); });
   };
-  arc(['LADO A', slot.title, slot.artist].filter(Boolean).join('  ·  ').toUpperCase(), k * 0.865, 20);
+  arc(['LADO A', slot.title, artistsOf(slot)].filter(Boolean).join('  ·  ').toUpperCase(), k * 0.865, 20);
   const tex = [c1, c2, c3].map((c) => {
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
@@ -907,7 +909,7 @@ function backTextures(slot) {
 // Medidas en píxeles = milésimas de unidad (etiqueta 1,4 × 0,64; la ventana ocupa x 360–1040, y 230–490).
 const tapeCache = new Map(); // id|portada -> textura
 function tapeTexture(slot, coverTex) {
-  const key = slot.id + '|' + (slot.img || '');
+  const key = [slot.id, slot.img || '', artistsOf(slot)].join('|');
   if (tapeCache.has(key)) return tapeCache.get(key);
   const c = document.createElement('canvas'); c.width = 1400; c.height = 640;
   const g = c.getContext('2d'), img = coverTex.image;
@@ -924,7 +926,7 @@ function tapeTexture(slot, coverTex) {
   g.textBaseline = 'alphabetic'; g.fillStyle = '#16140f'; g.font = '800 66px system-ui, sans-serif';
   g.fillText(fitText(g, slot.title || '', 1300), 44, 108);
   g.fillStyle = '#5b5446'; g.font = '500 40px system-ui, sans-serif';
-  g.fillText(fitText(g, [slot.artist, slot.album !== '—' && slot.album].filter(Boolean).join('  ·  '), 1300), 46, 168);
+  g.fillText(fitText(g, [artistsOf(slot), slot.album !== '—' && slot.album].filter(Boolean).join('  ·  '), 1300), 46, 168);
   g.strokeStyle = 'rgba(40,30,20,.18)'; g.lineWidth = 2; for (const y of [190]) { g.beginPath(); g.moveTo(40, y); g.lineTo(1360, y); g.stroke(); }
   // lado A a la derecha de la ventana
   g.strokeStyle = ink; g.lineWidth = 6; g.beginPath(); g.roundRect(1110, 245, 190, 190, 22); g.stroke();
@@ -940,13 +942,15 @@ function tapeTexture(slot, coverTex) {
   return t;
 }
 
-// Cara del CD serigrafiada a dos tintas, como un CD promocional: fondo del color de la portada, la portada en un círculo,
-// un anillo de acento, el título y el artista en arco y un tramado de puntos junto al borde plateado.
-const cdCache = new Map(); // id|portada -> textura
-function arcText(g, text, k, r, px, bottom) { // texto en arco: arriba se lee por fuera, abajo se lee derecho
-  g.font = `800 ${px}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  let t = text;
-  while (t.length > 2 && g.measureText(t).width / r > Math.PI * 0.78) t = t.slice(0, -2) + '…';
+// Cara del CD: la portada de borde a borde bajo laca holográfica, y una banda de cristal oscuro junto al borde con los datos
+// completos: título arriba, todos los artistas abajo y, por dentro, álbum, año, pista y duración.
+const cdCache = new Map(); // id|portada|artistas|año -> textura
+function arcText(g, text, k, r, px, bottom, weight = 800) { // texto en arco: arriba se lee por fuera, abajo derecho; encoge antes de cortar
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const maxA = Math.PI * 0.9, fits = (t, p) => { g.font = `${weight} ${p}px system-ui, sans-serif`; return g.measureText(t).width / r <= maxA; };
+  let t = text, size = px;
+  while (size > px * 0.55 && !fits(t, size)) size -= 1;
+  while (t.length > 2 && !fits(t, size)) t = t.slice(0, -2) + '…';
   const w = [...t].map((ch) => g.measureText(ch).width), dir = bottom ? -1 : 1;
   let a = (bottom ? Math.PI / 2 : -Math.PI / 2) - dir * w.reduce((x, y) => x + y, 0) / r / 2;
   [...t].forEach((ch, j) => {
@@ -956,28 +960,23 @@ function arcText(g, text, k, r, px, bottom) { // texto en arco: arriba se lee po
   });
 }
 function cdTexture(slot, coverTex) {
-  const key = slot.id + '|' + (slot.img || '');
+  const who = artistsOf(slot), key = [slot.id, slot.img || '', who, slot.year || ''].join('|');
   if (cdCache.has(key)) return cdCache.get(key);
-  const S = 1024, k = S / 2, [c, g] = canvas(S), { main, accent, ink } = coverTex.userData.pal;
-  const col = (v, a = 1) => `rgba(${v[0]},${v[1]},${v[2]},${a})`;
-  const ring = (r0, r1, fill) => { g.fillStyle = fill; g.beginPath(); g.arc(k, k, r1 * k, 0, TAU); g.arc(k, k, r0 * k, 0, TAU, true); g.fill(); };
-  g.fillStyle = col(main); g.fillRect(0, 0, S, S);
-  g.save(); g.beginPath(); g.arc(k, k, 0.6 * k, 0, TAU); g.clip(); // la portada, en círculo (el centro lo tapa el buje, como en un CD real)
-  g.drawImage(coverTex.image, k - 0.62 * k, k - 0.62 * k, 1.24 * k, 1.24 * k); g.restore();
-  ring(0.6, 0.645, col(accent));
-  ring(0.66, 0.664, col(ink, 0.45)); ring(0.862, 0.866, col(ink, 0.45));
-  g.fillStyle = col(accent, 0.8); // tramado: puntos que crecen hacia el borde
-  for (let r = 0.885; r < 0.93; r += 0.016) {
-    const n = Math.floor(TAU * r * k / 13), dot = 1.2 + 60 * (r - 0.885);
-    for (let j = 0; j < n; j++) { const a = (j + (r * 50 % 1)) / n * TAU; g.beginPath(); g.arc(k + Math.cos(a) * r * k, k + Math.sin(a) * r * k, dot, 0, TAU); g.fill(); }
-  }
-  g.fillStyle = col(ink);
-  arcText(g, (slot.title || '').toUpperCase(), k, 0.765 * k, 54);
-  g.fillStyle = col(ink, 0.8);
-  arcText(g, [slot.artist, slot.album !== '—' && slot.album].filter(Boolean).join('  ·  '), k, 0.765 * k, 34, true);
-  g.font = '700 18px system-ui, sans-serif'; g.fillStyle = col(ink, 0.7); // marcas laterales pequeñas
-  g.save(); g.translate(k - 0.765 * k, k); g.rotate(-Math.PI / 2); g.fillText('SIDE B', 0, 0); g.restore();
-  g.save(); g.translate(k + 0.765 * k, k); g.rotate(Math.PI / 2); g.fillText('STEREO', 0, 0); g.restore();
+  for (const [old, t] of cdCache) if (old.startsWith(slot.id + '|')) { t.dispose(); cdCache.delete(old); } // la versión con menos datos
+  const S = 1024, k = S / 2, [c, g] = canvas(S);
+  g.drawImage(coverTex.image, 0, 0, S, S);
+  const band = g.createRadialGradient(k, k, 0.74 * k, k, k, 0.94 * k);
+  band.addColorStop(0, 'rgba(0,0,0,0)'); band.addColorStop(0.3, 'rgba(0,0,0,.58)'); band.addColorStop(1, 'rgba(0,0,0,.72)');
+  g.fillStyle = band; g.beginPath(); g.arc(k, k, 0.94 * k, 0, TAU); g.arc(k, k, 0.74 * k, 0, TAU, true); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1.5;
+  for (const r of [0.798, 0.93]) { g.beginPath(); g.arc(k, k, r * k, 0, TAU); g.stroke(); }
+  const details = [slot.album !== '—' && slot.album, slot.year, slot.n && `${T('Pista')} ${slot.n}${slot.total ? '/' + slot.total : ''}`, slot.dur && fmt(slot.dur)].filter(Boolean).join('  ·  ');
+  g.fillStyle = '#fff';
+  arcText(g, titleOf(slot).toUpperCase(), k, 0.868 * k, 40);
+  arcText(g, who, k, 0.868 * k, 32, true, 700);
+  g.fillStyle = 'rgba(255,255,255,.78)';
+  if (details) arcText(g, details, k, 0.77 * k, 19, true, 600);
+  arcText(g, 'SIDE B  ·  STEREO', k, 0.77 * k, 15, false, 700);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   cdCache.set(key, t);
   return t;
@@ -1364,13 +1363,13 @@ function updateMeta() {
   const i = targetIndex(), s = slots[i];
   const isNow = s.kind === 'track' && current && s.id === current.id;
   const kicker = s.kind === 'sample' ? 'Muestra' : isNow ? (current.playing ? 'Sonando ahora' : 'En pausa') : 'Sonó antes';
-  const key = [i, s.id, kicker, s.img].join('|');
+  const key = [i, s.id, kicker, s.img, artistsOf(s)].join('|');
   if (key !== metaKey) {
     if (!reduced && s.id !== metaId) ['title', 'sub'].forEach((id, k) => $(id).animate(RISE, { duration: 420, delay: k * 60, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
     metaKey = key; metaId = s.id;
     $('kicker').textContent = kicker;
-    $('title').textContent = s.title;
-    $('sub').replaceChildren(Object.assign(document.createElement('b'), { textContent: s.artist }), document.createElement('br'), s.album);
+    $('title').textContent = titleOf(s); $('title').title = s.title; // el título completo, al pasar el ratón
+    $('sub').replaceChildren(Object.assign(document.createElement('b'), { textContent: artistsOf(s) }), document.createElement('br'), s.album);
     // contador del historial: "Ahora" para la que suena; las demás, cuántas canciones hace que sonaron
     const ago = i + (current && slots[0].id === current.id ? 0 : 1), cnt = $('count');
     cnt.textContent = isNow ? 'Ahora' : s.kind === 'track' ? `Hace ${ago}` : 'Muestra';
@@ -1634,7 +1633,7 @@ function openViewer(s) {
   const v = $('viewer'), img = $('viewerImg');
   img.src = s.img; img.alt = `Portada de ${s.title} — ${s.artist}`;
   const b = document.createElement('b'), sub = document.createElement('span');
-  b.textContent = s.title; sub.textContent = [s.artist, s.album !== '—' && s.album].filter(Boolean).join(' · ');
+  b.textContent = s.title; sub.textContent = [artistsOf(s), s.album !== '—' && s.album].filter(Boolean).join(' · ');
   $('viewerCap').replaceChildren(b, sub);
   v.showModal(); // Esc lo cierra y el foco vuelve al enlace
 }
@@ -2477,6 +2476,13 @@ async function refreshLike() {
   if (!lib.status?.connected) { $('tlike').hidden = true; return; }
   const r = await spGet('/sp/liked');
   lib.nowId = r.ok ? r.data.id : null; markNowPlaying(); // la que suena, marcada en las listas
+  const s = r.ok && r.data.name && slots.find((x) => x.kind === 'track' && fold(x.title) === fold(r.data.name));
+  if (s && r.data.artists?.length && artistsOf(s) !== r.data.artists.join(', ')) { // Windows solo da el primer artista: el disco y el título, completos
+    Object.assign(s, { artists: r.data.artists, year: r.data.year, n: r.data.n, total: r.data.total });
+    backCache.get(s.id)?.forEach((t) => t.dispose()); backCache.delete(s.id);
+    const d = discs[slots.indexOf(s)]; if (d) d.tapeFor = null; // la etiqueta del cassette también se rehace
+    assignTextures(); updateMeta();
+  }
   $('tlike').hidden = !(r.ok && r.data.id);
   if (r.ok) setLike(r.data.liked);
 }

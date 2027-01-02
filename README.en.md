@@ -90,7 +90,7 @@ Play, pause and skip work with all of them. Volume, shuffle and repeat depend on
 
 ## What it does
 
-- **Three 3D formats that take each cover's colors:** a two-ink screen-printed CD with the title around it (its case opens on every song), a clear plastic cassette and a turntable whose record is the album's color, slides out of its sleeve and lands on the platter.
+- **Three 3D formats that take each cover's colors:** a CD with the cover edge to edge under a holographic lacquer and the full details around the rim: title, every artist (collaborations included), album and length (its case opens on every song), a clear plastic cassette and a turntable whose record is the album's color, slides out of its sleeve and lands on the platter.
 - **A cassette that feels real:** the tape moves from one reel to the other as the song plays, the label carries cover, title and length, and a light shows whether it's playing, paused or stopped. Flip it over to see side B.
 - **Devices with working buttons:** the CD player has a display, the turntable has START/STOP and 33/45 rpm, the tape deck has record, rewind, play, fast-forward, stop and eject.
 - **The record follows the music:** slow for calm songs, fast for upbeat ones.

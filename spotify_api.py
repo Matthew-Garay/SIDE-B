@@ -345,11 +345,16 @@ def playlist(pid):
 
 def liked():
     cur = api("GET", "/me/player/currently-playing") or {}
-    tid = (cur.get("item") or {}).get("id")
+    item = cur.get("item") or {}
+    tid = item.get("id")
     if not tid:
         return {"id": None, "liked": False}
+    alb = item.get("album") or {}
+    # los datos completos de la que suena (Windows solo da el primer artista), para el disco y el título
+    info = {"name": item.get("name"), "artists": [a.get("name") for a in item.get("artists") or [] if a.get("name")],
+            "year": (alb.get("release_date") or "")[:4], "n": item.get("track_number"), "total": alb.get("total_tracks")}
     # /me/tracks se retiró en feb. 2026: ahora la biblioteca va por URIs
-    return {"id": tid, "liked": bool((api("GET", "/me/library/contains?uris=" + quote("spotify:track:" + tid)) or [False])[0])}
+    return {"id": tid, **info, "liked": bool((api("GET", "/me/library/contains?uris=" + quote("spotify:track:" + tid)) or [False])[0])}
 
 
 def like(on):
